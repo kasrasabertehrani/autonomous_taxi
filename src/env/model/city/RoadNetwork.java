@@ -59,4 +59,10 @@ public class RoadNetwork {
                 .filter(edge -> edge.destination() == to)
                 .min(Comparator.comparingDouble(Edge::cost));
     }
+    public Collection<Node> getNodes() {
+
+        return Collections.unmodifiableCollection(
+                nodes.values()
+        );
+    }
 }
