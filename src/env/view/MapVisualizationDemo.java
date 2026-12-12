@@ -1,15 +1,7 @@
 package view;
 
-import application.MapLoader;
-import application.RoadNetworkBuilder;
-import application.SimulationClock;
-import application.TaxiMovementService;
-import infrastructure.OsmMapDataSource;
-import infrastructure.SimulationScheduler;
-import model.city.MapData;
-import model.city.RoadNetwork;
-
-import model.taxi.Taxi;
+import bootstrap.SimulationBootstrap;
+import bootstrap.SimulationRuntime;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
@@ -23,35 +15,22 @@ public class MapVisualizationDemo {
 
     public static void main(String[] args) throws Exception {
 
-        var dataSource =
-                new OsmMapDataSource("/filtered_map.osm");
-
-        MapLoader mapLoader = new MapLoader(dataSource);
-
-        MapData mapData = mapLoader.load();
-
-        RoadNetworkBuilder builder =
-                new RoadNetworkBuilder();
-
-        RoadNetwork roadNetwork = builder.build(mapData);
-
         long initialNodeId = 9168219141L;
         long destinationNodeId = 2400707716L;
 
-        double taxiSpeed = 10.0;
+        SimulationRuntime runtime =
+                new SimulationBootstrap().initialize(
+                        "/filtered_map.osm",
+                        initialNodeId,
+                        10.0,
+                        50
+                );
 
-        Taxi taxi = new Taxi(initialNodeId, taxiSpeed);
+        if (!runtime.movementService()
+                .startMovement(destinationNodeId)) {
 
-        TaxiMovementService movementService =
-                new TaxiMovementService(roadNetwork, taxi);
+            runtime.close();
 
-        // Initialize simulation clock.
-        SimulationClock clock = new SimulationClock();
-
-        // Register physical movement listener first.
-        clock.addListener(movementService);
-
-        if (!movementService.startMovement(destinationNodeId)) {
             throw new IllegalStateException(
                     "Could not start demonstration movement"
             );
@@ -59,60 +38,70 @@ public class MapVisualizationDemo {
 
         SwingUtilities.invokeLater(() -> {
 
-            RoadNetworkPanel panel =
-                    new RoadNetworkPanel(roadNetwork, taxi);
+            try {
 
-            // Register GUI listener after movement listener.
-            clock.addListener(
-                    elapsedSeconds -> panel.repaint()
-            );
+                RoadNetworkPanel panel =
+                        new RoadNetworkPanel(
+                                runtime.roadNetwork(),
+                                runtime.taxi()
+                        );
 
-            SimulationScheduler scheduler =
-                    new SimulationScheduler(clock, 50);
+                runtime.clock().addListener(
+                        elapsedSeconds -> panel.repaint()
+                );
 
-            JFrame frame = new JFrame(
-                    "Autonomous Taxi Simulation"
-            );
+                JFrame frame = new JFrame(
+                        "Autonomous Taxi Simulation"
+                );
 
-            frame.setDefaultCloseOperation(
-                    JFrame.DISPOSE_ON_CLOSE
-            );
+                frame.setDefaultCloseOperation(
+                        JFrame.DISPOSE_ON_CLOSE
+                );
 
-            // Shut down the scheduler when the window closes.
-            frame.addWindowListener(new WindowAdapter() {
+                frame.addWindowListener(
+                        new WindowAdapter() {
 
-                @Override
-                public void windowClosed(WindowEvent e) {
-                    scheduler.close();
-                }
-            });
+                            @Override
+                            public void windowClosed(
+                                    WindowEvent e
+                            ) {
+                                runtime.close();
+                            }
+                        }
+                );
 
-            frame.setContentPane(panel);
+                frame.setContentPane(panel);
 
-            frame.pack();
+                frame.pack();
 
-            Rectangle availableScreen =
-                    GraphicsEnvironment
-                            .getLocalGraphicsEnvironment()
-                            .getMaximumWindowBounds();
+                Rectangle availableScreen =
+                        GraphicsEnvironment
+                                .getLocalGraphicsEnvironment()
+                                .getMaximumWindowBounds();
 
-            frame.setSize(
-                    Math.min(
-                            frame.getWidth(),
-                            availableScreen.width
-                    ),
-                    Math.min(
-                            frame.getHeight(),
-                            availableScreen.height
-                    )
-            );
+                frame.setSize(
+                        Math.min(
+                                frame.getWidth(),
+                                availableScreen.width
+                        ),
+                        Math.min(
+                                frame.getHeight(),
+                                availableScreen.height
+                        )
+                );
 
-            frame.setLocationRelativeTo(null);
+                frame.setLocationRelativeTo(null);
 
-            frame.setVisible(true);
+                frame.setVisible(true);
 
-            // Start the simulation after initialization.
-            scheduler.start();
+                runtime.start();
+
+            } catch (RuntimeException e) {
+
+                runtime.close();
+
+                throw e;
+            }
         });
     }
 }
