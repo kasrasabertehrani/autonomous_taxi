@@ -4,13 +4,16 @@ import application.MapLoader;
 import application.RoadNetworkBuilder;
 import infrastructure.OsmMapDataSource;
 import model.city.MapData;
+import model.city.Node;
 import model.city.RoadNetwork;
+import model.taxi.Taxi;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
+import java.util.Comparator;
 
 public class MapVisualizationDemo {
 
@@ -27,6 +30,16 @@ public class MapVisualizationDemo {
                 new RoadNetworkBuilder();
 
         RoadNetwork roadNetwork = builder.build(mapData);
+
+        Node initialNode = roadNetwork.getNodes()
+                .stream()
+                .filter(node ->
+                        !roadNetwork.getNeighbours(node.id()).isEmpty()
+                )
+                .min(Comparator.comparingLong(Node::id))
+                .orElseThrow();
+
+        Taxi taxi = new Taxi(initialNode.id(), 10.0);
 
         System.out.println(
                 "Nodes: " + roadNetwork.getNodeCount()
@@ -47,7 +60,7 @@ public class MapVisualizationDemo {
             );
 
             frame.setContentPane(
-                    new RoadNetworkPanel(roadNetwork)
+                    new RoadNetworkPanel(roadNetwork, taxi)
             );
 
             frame.pack();
