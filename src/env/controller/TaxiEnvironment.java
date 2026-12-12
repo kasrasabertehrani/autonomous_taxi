@@ -2,23 +2,19 @@ package controller;
 
 import application.TaxiRequestService;
 import jason.asSyntax.StringTerm;
-import jason.stdlib.random;
 import model.*;
 import jason.asSyntax.Literal;
 import jason.asSyntax.Structure;
 import jason.environment.Environment;
 import jason.environment.grid.Location;
 import model.city.CityModel;
-import model.city.MapData;
-import model.city.RoadNetwork;
 import model.request.RequestId;
 import model.request.TransportationRequest;
 import model.taxi.Taxi;
 
-import javax.swing.SwingUtilities;
+
 import java.util.Collection;
 import java.util.List;
-import java.util.Random;
 import java.util.random.RandomGenerator;
 
 public class TaxiEnvironment extends Environment {
@@ -46,35 +42,26 @@ public class TaxiEnvironment extends Environment {
     @Override
     public void init(String[] args) {
 
+        LegacyTaxiBootstrap bootstrap =
+                new LegacyTaxiBootstrap();
 
-        demoMode = true;
+        LegacyTaxiBootstrap.Components components =
+                bootstrap.create();
 
-        random = new Random();
+        this.model = components.model();
 
-        LocationGenerator locationGenerator =
-                new RandomLocationGenerator(random, 10, 10);
+        this.taxi = components.taxi();
 
-        taxi = new Taxi(0L);
+        this.service = components.service();
 
-        model = new CityModel(
-                locationGenerator.generateLocation()
-        );
+        this.random = components.random();
 
-        service = new TaxiRequestService(
-                model,
-                new JasonTaxiRequestDispatcher(),
-                taxi
-        );
+        this.cancellationGenerator =
+                components.cancellationGenerator();
 
+        this.demoMode = true;
 
-        cancellationGenerator = new CancellationRequestGenerator(taxi, random);
-
-        SwingUtilities.invokeLater(() -> {
-            CityView view = new CityView(model);
-            model.setView(view);
-            view.setVisible(true);
-            view.repaint();
-        });
+        bootstrap.showView(model);
     }
 
     @Override
