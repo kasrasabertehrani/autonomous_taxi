@@ -5,7 +5,6 @@ import application.TaxiRequestService;
 import controller.JasonTaxiRequestDispatcher;
 import controller.JasonTestRunner;
 import controller.TaxiEnvironment;
-import io.cucumber.java.PendingException;
 import io.cucumber.java.en.And;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
@@ -22,6 +21,7 @@ import model.request.CancellationRequest;
 import model.request.RequestId;
 import model.request.TransportationRequest;
 import model.taxi.Taxi;
+import io.cucumber.java.After;
 
 
 import java.time.Duration;
@@ -444,6 +444,10 @@ public class TaxiTransportationSteps {
 
         runner.create();
 
+        System.out.println(
+                "Created agents: " + runner.getAgs().keySet()
+        );
+
         assertNotNull(
                 runner.getAg("taxi"),
                 "Jason failed to create the taxi agent"
@@ -517,5 +521,17 @@ public class TaxiTransportationSteps {
                 Optional.of(request.requestId()),
                 taxi.getLastCompletedRequestId()
         );
+    }
+
+    @After
+    public void tearDown() {
+
+        if (runner != null) {
+            try {
+                runner.close();
+            } finally {
+                runner = null;
+            }
+        }
     }
 }

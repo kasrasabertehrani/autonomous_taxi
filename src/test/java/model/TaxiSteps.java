@@ -3,7 +3,7 @@ package model;
 
 import controller.JasonTestRunner;
 import controller.TaxiEnvironment;
-import io.cucumber.java.PendingException;
+import io.cucumber.java.After;
 import io.cucumber.java.en.And;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
@@ -108,5 +108,16 @@ public class TaxiSteps {
         );
 
         taxi.receiveMsg(message);
+    }
+    @After
+    public void tearDown() {
+
+        if (runner != null) {
+            try {
+                runner.close();
+            } finally {
+                runner = null;
+            }
+        }
     }
 }

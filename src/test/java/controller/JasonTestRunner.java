@@ -1,16 +1,20 @@
 package controller;
 
-
-
 import jason.JasonException;
+import jason.environment.Environment;
 import jason.infra.local.LocalEnvironment;
 import jason.infra.local.RunLocalMAS;
 
-public class JasonTestRunner extends RunLocalMAS {
+import java.time.Duration;
 
-    private final TaxiEnvironment environment;
+import static org.awaitility.Awaitility.await;
 
-    public JasonTestRunner(TaxiEnvironment environment) {
+public class JasonTestRunner extends RunLocalMAS
+        implements AutoCloseable {
+
+    private final Environment environment;
+
+    public JasonTestRunner(Environment environment) {
         this.environment = environment;
     }
 
@@ -22,5 +26,15 @@ public class JasonTestRunner extends RunLocalMAS {
         env.setUserEnvironment(environment);
 
         environment.setEnvironmentInfraTier(env);
+    }
+
+    @Override
+    public void close() {
+
+        finish(0, false, 0);
+
+        await()
+                .atMost(Duration.ofSeconds(10))
+                .until(() -> !isRunningFinish.get());
     }
 }
