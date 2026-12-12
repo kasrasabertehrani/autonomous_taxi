@@ -6,10 +6,13 @@ import model.city.Node;
 import model.city.RoadNetwork;
 import model.taxi.Movement;
 import model.taxi.Taxi;
+import model.taxi.TaxiPositionSnapshot;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import static org.awaitility.Awaitility.await;
@@ -195,5 +198,62 @@ class SimulationMovementTest {
                         assertFalse(taxi.isMoving());
                     });
         }
+    }
+    @Test
+    void shouldNotifyPositionObserverAfterMovementUpdate() {
+
+        // Arrange
+        Node first = new Node(101L, 44.51, 11.34);
+        Node second = new Node(102L, 44.52, 11.35);
+
+        RoadNetwork roadNetwork = new RoadNetwork(
+                Map.of(first.id(), first, second.id(), second)
+        );
+
+        roadNetwork.addEdge(101L, 102L, 50.0);
+
+        Taxi taxi = new Taxi(101L, 10.0);
+
+        TaxiMovementService movementService =
+                new TaxiMovementService(roadNetwork, taxi);
+
+        SimulationClock clock = new SimulationClock();
+
+        List<TaxiPositionSnapshot> observedPositions =
+                new ArrayList<>();
+
+        clock.addListener(movementService);
+
+        clock.addListener(elapsedSeconds ->
+                observedPositions.add(taxi.getPositionSnapshot())
+        );
+
+        assertTrue(movementService.startMovement(102L));
+
+        // Act
+        clock.tick(2.0);
+        clock.tick(3.0);
+
+        // Assert
+        assertEquals(2, observedPositions.size());
+
+        TaxiPositionSnapshot firstSnapshot =
+                observedPositions.getFirst();
+
+        assertEquals(101L, firstSnapshot.currentNodeId());
+
+        assertEquals(
+                20.0,
+                firstSnapshot.activeMovement()
+                        .orElseThrow()
+                        .distanceTravelled(),
+                0.000001
+        );
+
+        TaxiPositionSnapshot secondSnapshot =
+                observedPositions.get(1);
+
+        assertEquals(102L, secondSnapshot.currentNodeId());
+        assertTrue(secondSnapshot.activeMovement().isEmpty());
     }
 }

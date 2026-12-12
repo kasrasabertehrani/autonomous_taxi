@@ -2,11 +2,13 @@ package view;
 
 import application.MapLoader;
 import application.RoadNetworkBuilder;
+import application.SimulationClock;
 import application.TaxiMovementService;
 import infrastructure.OsmMapDataSource;
+import infrastructure.SimulationScheduler;
 import model.city.MapData;
 import model.city.RoadNetwork;
-import model.taxi.Movement;
+
 import model.taxi.Taxi;
 
 import javax.swing.JFrame;
@@ -14,7 +16,8 @@ import javax.swing.SwingUtilities;
 
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
-
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 
 public class MapVisualizationDemo {
 
@@ -32,14 +35,21 @@ public class MapVisualizationDemo {
 
         RoadNetwork roadNetwork = builder.build(mapData);
 
-
         long initialNodeId = 9168219141L;
         long destinationNodeId = 2400707716L;
 
-        Taxi taxi = new Taxi(initialNodeId, 10.0);
+        double taxiSpeed = 10.0;
+
+        Taxi taxi = new Taxi(initialNodeId, taxiSpeed);
 
         TaxiMovementService movementService =
                 new TaxiMovementService(roadNetwork, taxi);
+
+        // Initialize simulation clock.
+        SimulationClock clock = new SimulationClock();
+
+        // Register physical movement listener first.
+        clock.addListener(movementService);
 
         if (!movementService.startMovement(destinationNodeId)) {
             throw new IllegalStateException(
@@ -47,27 +57,37 @@ public class MapVisualizationDemo {
             );
         }
 
-        Movement movement = taxi.getActiveMovement()
-                .orElseThrow();
-
-        double travelTime = movement.totalDistance() / 10.0;
-
-        // Advance the taxi through 40% of the road.
-        movementService.tick(travelTime * 0.9);
-
         SwingUtilities.invokeLater(() -> {
+
+            RoadNetworkPanel panel =
+                    new RoadNetworkPanel(roadNetwork, taxi);
+
+            // Register GUI listener after movement listener.
+            clock.addListener(
+                    elapsedSeconds -> panel.repaint()
+            );
+
+            SimulationScheduler scheduler =
+                    new SimulationScheduler(clock, 50);
 
             JFrame frame = new JFrame(
                     "Autonomous Taxi Simulation"
             );
 
             frame.setDefaultCloseOperation(
-                    JFrame.EXIT_ON_CLOSE
+                    JFrame.DISPOSE_ON_CLOSE
             );
 
-            frame.setContentPane(
-                    new RoadNetworkPanel(roadNetwork, taxi)
-            );
+            // Shut down the scheduler when the window closes.
+            frame.addWindowListener(new WindowAdapter() {
+
+                @Override
+                public void windowClosed(WindowEvent e) {
+                    scheduler.close();
+                }
+            });
+
+            frame.setContentPane(panel);
 
             frame.pack();
 
@@ -90,6 +110,9 @@ public class MapVisualizationDemo {
             frame.setLocationRelativeTo(null);
 
             frame.setVisible(true);
+
+            // Start the simulation after initialization.
+            scheduler.start();
         });
     }
 }
