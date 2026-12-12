@@ -2,10 +2,11 @@ package view;
 
 import application.MapLoader;
 import application.RoadNetworkBuilder;
+import application.TaxiMovementService;
 import infrastructure.OsmMapDataSource;
 import model.city.MapData;
-import model.city.Node;
 import model.city.RoadNetwork;
+import model.taxi.Movement;
 import model.taxi.Taxi;
 
 import javax.swing.JFrame;
@@ -13,7 +14,7 @@ import javax.swing.SwingUtilities;
 
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
-import java.util.Comparator;
+
 
 public class MapVisualizationDemo {
 
@@ -31,23 +32,28 @@ public class MapVisualizationDemo {
 
         RoadNetwork roadNetwork = builder.build(mapData);
 
-        Node initialNode = roadNetwork.getNodes()
-                .stream()
-                .filter(node ->
-                        !roadNetwork.getNeighbours(node.id()).isEmpty()
-                )
-                .min(Comparator.comparingLong(Node::id))
+
+        long initialNodeId = 9168219141L;
+        long destinationNodeId = 2400707716L;
+
+        Taxi taxi = new Taxi(initialNodeId, 10.0);
+
+        TaxiMovementService movementService =
+                new TaxiMovementService(roadNetwork, taxi);
+
+        if (!movementService.startMovement(destinationNodeId)) {
+            throw new IllegalStateException(
+                    "Could not start demonstration movement"
+            );
+        }
+
+        Movement movement = taxi.getActiveMovement()
                 .orElseThrow();
 
-        Taxi taxi = new Taxi(initialNode.id(), 10.0);
+        double travelTime = movement.totalDistance() / 10.0;
 
-        System.out.println(
-                "Nodes: " + roadNetwork.getNodeCount()
-        );
-
-        System.out.println(
-                "Edges: " + roadNetwork.getEdgeCount()
-        );
+        // Advance the taxi through 40% of the road.
+        movementService.tick(travelTime * 0.9);
 
         SwingUtilities.invokeLater(() -> {
 

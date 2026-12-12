@@ -27,6 +27,7 @@ public class RoadNetworkPanel extends JPanel {
 
     private final RoadNetwork roadNetwork;
     private final Taxi taxi;
+    private final TaxiPositionProjection taxiPositionProjection;
 
     public RoadNetworkPanel(
             RoadNetwork roadNetwork,
@@ -35,6 +36,7 @@ public class RoadNetworkPanel extends JPanel {
 
         this.roadNetwork = Objects.requireNonNull(roadNetwork);
         this.taxi = Objects.requireNonNull(taxi);
+        this.taxiPositionProjection = new TaxiPositionProjection(roadNetwork);
 
         setPreferredSize(new Dimension(1000, 800));
         setBackground(Color.WHITE);
@@ -121,22 +123,10 @@ public class RoadNetworkPanel extends JPanel {
         TaxiPositionSnapshot snapshot =
                 taxi.getPositionSnapshot();
 
-        // Continuous movement will be supported in Stage 8.4.
-        if (snapshot.activeMovement().isPresent()) {
-            return;
-        }
-
-        Node currentNode = roadNetwork.getNode(
-                snapshot.currentNodeId()
+        Point2D position = taxiPositionProjection.project(
+                snapshot,
+                projection
         );
-
-        if (currentNode == null) {
-            throw new IllegalStateException(
-                    "Unknown taxi node: " + snapshot.currentNodeId()
-            );
-        }
-
-        Point2D position = projection.project(currentNode);
 
         double x = position.getX();
         double y = position.getY();
