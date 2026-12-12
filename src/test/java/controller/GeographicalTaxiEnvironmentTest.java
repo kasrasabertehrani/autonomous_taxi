@@ -6,11 +6,15 @@ import bootstrap.SimulationRuntime;
 
 import jason.asSyntax.ASSyntax;
 
+import jason.asSyntax.Structure;
+import model.city.Node;
 import model.taxi.Movement;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 
@@ -135,5 +139,147 @@ class GeographicalTaxiEnvironmentTest {
                 IllegalStateException.class,
                 runtime::start
         );
+    }
+    @Test
+    void shouldStartMovementWhenMoveToActionIsExecuted() {
+
+        // Arrange
+        Structure action = ASSyntax.createStructure(
+                "move_to",
+                ASSyntax.createNumber(B)
+        );
+
+        // Act
+        boolean result = environment.executeAction(
+                "taxi",
+                action
+        );
+
+        // Assert
+        assertTrue(result);
+        assertTrue(runtime.taxi().isMoving());
+
+        Movement movement = runtime.taxi()
+                .getActiveMovement()
+                .orElseThrow();
+
+        assertEquals(A, movement.fromNodeId());
+        assertEquals(B, movement.toNodeId());
+
+        assertPositionPercept(A);
+    }
+    @Test
+    void shouldRejectMovementToNonAdjacentNode() {
+
+        // Arrange
+        long destination = runtime.roadNetwork()
+                .getNodes()
+                .stream()
+                .mapToLong(Node::id)
+                .filter(id -> id != A)
+                .filter(id -> runtime.roadNetwork()
+                        .findEdge(A, id).isEmpty())
+                .findFirst()
+                .orElseThrow();
+
+        Structure action = ASSyntax.createStructure(
+                "move_to",
+                ASSyntax.createNumber(destination)
+        );
+
+        // Act
+        boolean result = environment.executeAction(
+                "taxi",
+                action
+        );
+
+        // Assert
+        assertFalse(result);
+        assertFalse(runtime.taxi().isMoving());
+        assertPositionPercept(A);
+    }
+    @Test
+    void shouldRejectMovementWhenTaxiIsAlreadyMoving() {
+
+        // Arrange
+        assertTrue(
+                runtime.movementService().startMovement(B)
+        );
+
+        Movement originalMovement = runtime.taxi()
+                .getActiveMovement()
+                .orElseThrow();
+
+        Structure action = ASSyntax.createStructure(
+                "move_to",
+                ASSyntax.createNumber(B)
+        );
+
+        // Act
+        boolean result = environment.executeAction(
+                "taxi",
+                action
+        );
+
+        // Assert
+        assertFalse(result);
+
+        assertTrue(runtime.taxi().isMoving());
+
+        assertEquals(
+                originalMovement,
+                runtime.taxi()
+                        .getActiveMovement()
+                        .orElseThrow()
+        );
+    }
+    @Test
+    void shouldRejectMovementFromUnauthorizedAgent() {
+
+        // Arrange
+        Structure action = ASSyntax.createStructure(
+                "move_to",
+                ASSyntax.createNumber(B)
+        );
+
+        // Act
+        boolean result = environment.executeAction(
+                "unknown",
+                action
+        );
+
+        // Assert
+        assertFalse(result);
+        assertFalse(runtime.taxi().isMoving());
+        assertPositionPercept(A);
+    }
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "move_to",
+            "move_to(100, 200)",
+            "move_to(destination)",
+            "move_to(\"destination\")",
+            "move_to(100.5)",
+            "move_to(X)",
+            "unsupported_action(100)"
+    })
+    void shouldRejectInvalidActions(String actionSource)
+            throws Exception {
+
+        // Arrange
+        Structure action = ASSyntax.parseStructure(
+                actionSource
+        );
+
+        // Act
+        boolean result = environment.executeAction(
+                "taxi",
+                action
+        );
+
+        // Assert
+        assertFalse(result);
+        assertFalse(runtime.taxi().isMoving());
+        assertPositionPercept(A);
     }
 }

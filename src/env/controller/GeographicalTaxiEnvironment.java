@@ -5,8 +5,10 @@ package controller;
 import bootstrap.SimulationBootstrap;
 import bootstrap.SimulationRuntime;
 
+import jason.NoValueException;
 import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
+import jason.asSyntax.NumberTerm;
 import jason.asSyntax.Structure;
 import jason.environment.Environment;
 
@@ -78,8 +80,32 @@ public class GeographicalTaxiEnvironment extends Environment {
             Structure action
     ) {
 
-        // Geographical actions will be implemented
-        // in subsequent increments.
+        if (!"taxi".equals(agName)) {
+            return false;
+        }
+
+        if (action.getFunctor().equals("move_to") && action.getArity() == 1) {
+
+            if (!(action.getTerm(0) instanceof NumberTerm node)) {
+                return false;
+            }
+
+            try {
+
+                double value = node.solve();
+
+                if (!Double.isFinite(value) || value != Math.rint(value) || Math.abs(value) > 9_007_199_254_740_991L) {
+                    return false;
+                }
+
+                long destinationNodeId = (long) value;
+
+                return runtime.movementService().startMovement(destinationNodeId);
+
+            } catch (NoValueException e) {
+                return false;
+            }
+        }
 
         return false;
     }
