@@ -70,6 +70,14 @@ public class Taxi {
         return false;
     }
 
+    public synchronized TaxiPositionSnapshot getPositionSnapshot() {
+
+        return new TaxiPositionSnapshot(
+                currentNodeId,
+                Optional.ofNullable(activeMovement)
+        );
+    }
+
     public synchronized long getCurrentNode() {
         return currentNodeId;
     }
