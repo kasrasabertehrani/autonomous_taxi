@@ -115,18 +115,7 @@ class GeographicalTaxiEnvironmentTest {
         assertPositionPercept(B);
     }
 
-    private void assertPositionPercept(long expectedNode) {
 
-        assertEquals(
-                List.of(
-                        ASSyntax.createLiteral(
-                                "position",
-                                ASSyntax.createNumber(expectedNode)
-                        )
-                ),
-                environment.getPercepts("taxi")
-        );
-    }
     @Test
     void shouldCloseSimulationRuntimeWhenEnvironmentStops() {
 
@@ -281,5 +270,120 @@ class GeographicalTaxiEnvironmentTest {
         assertFalse(result);
         assertFalse(runtime.taxi().isMoving());
         assertPositionPercept(A);
+    }
+    @Test
+    void shouldProvideMovementPerceptWhenTaxiIsMoving() {
+
+        // Arrange
+        Structure action = ASSyntax.createStructure(
+                "move_to",
+                ASSyntax.createNumber(B)
+        );
+
+        // Act
+        assertTrue(
+                environment.executeAction("taxi", action)
+        );
+
+        // Assert
+        var expectedPercept = ASSyntax.createLiteral(
+                "moving",
+                ASSyntax.createNumber(A),
+                ASSyntax.createNumber(B)
+        );
+
+        assertTrue(
+                environment.getPercepts("taxi")
+                        .contains(expectedPercept)
+        );
+
+        assertPositionPercept(A);
+    }
+    @Test
+    void shouldUpdatePerceptsThroughoutMovementLifecycle() {
+
+        // Arrange
+        Structure action = ASSyntax.createStructure(
+                "move_to",
+                ASSyntax.createNumber(B)
+        );
+
+        // Assert initial state
+        assertPositionPercept(A);
+        assertNoMovementPercept();
+
+        // Act: initiate movement
+        assertTrue(environment.executeAction("taxi", action));
+
+        Movement movement = runtime.taxi()
+                .getActiveMovement()
+                .orElseThrow();
+
+        double travelTime =
+                movement.totalDistance() / TAXI_SPEED;
+
+        // Assert movement initiation
+        assertPositionPercept(A);
+        assertMovementPercept(A, B);
+
+        // Act: advance halfway
+        runtime.clock().tick(travelTime * 0.5);
+
+        // Assert intermediate state
+        assertPositionPercept(A);
+        assertMovementPercept(A, B);
+
+        // Act: complete movement
+        runtime.clock().tick(travelTime * 0.51);
+
+        // Assert final state
+        assertPositionPercept(B);
+        assertNoMovementPercept();
+    }
+    private void assertMovementPercept(long from, long to) {
+
+        var movementPercepts = environment.getPercepts("taxi")
+                .stream()
+                .filter(percept ->
+                        percept.getFunctor().equals("moving"))
+                .toList();
+
+        assertEquals(
+                List.of(
+                        ASSyntax.createLiteral(
+                                "moving",
+                                ASSyntax.createNumber(from),
+                                ASSyntax.createNumber(to)
+                        )
+                ),
+                movementPercepts
+        );
+    }
+    private void assertNoMovementPercept() {
+
+        assertTrue(
+                environment.getPercepts("taxi")
+                        .stream()
+                        .noneMatch(percept ->
+                                percept.getFunctor().equals("moving"))
+        );
+    }
+    private void assertPositionPercept(long expectedNode) {
+
+        var positionPercepts = environment.getPercepts("taxi")
+                .stream()
+                .filter(percept ->
+                        percept.getFunctor().equals("position"))
+                .toList();
+
+        assertEquals(
+                List.of(
+                        ASSyntax.createLiteral(
+                                "position",
+                                ASSyntax.createNumber(expectedNode)
+                        )
+                ),
+                positionPercepts
+        );
     }
 }
