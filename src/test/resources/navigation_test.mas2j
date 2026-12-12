@@ -1,0 +1,10 @@
+MAS navigation_test {
+
+    infrastructure: Local
+
+    agents:
+        taxi;
+
+    aslSourcePath:
+        "src/agt";
+}
