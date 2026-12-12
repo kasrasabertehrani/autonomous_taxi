@@ -1,0 +1,12 @@
+MAS geographical_demo {
+
+    infrastructure: Local
+
+    environment: controller.GeographicalTaxiEnvironment
+
+    agents:
+        taxi taxi_test.asl;
+
+    aslSourcePath:
+        "src/agt";
+}

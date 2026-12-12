@@ -123,4 +123,17 @@ class GeographicalTaxiEnvironmentTest {
                 environment.getPercepts("taxi")
         );
     }
+    @Test
+    void shouldCloseSimulationRuntimeWhenEnvironmentStops() {
+
+        // Act
+        environment.stop();
+        environment = null;
+
+        // Assert
+        assertThrows(
+                IllegalStateException.class,
+                runtime::start
+        );
+    }
 }

@@ -38,7 +38,7 @@ public class GeographicalTaxiEnvironment extends Environment {
                     50
             );
 
-            runtime.start();
+            runtime.startWithView(() -> {});
 
         } catch (Exception e) {
 

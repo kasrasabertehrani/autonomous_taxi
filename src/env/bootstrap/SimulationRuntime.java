@@ -6,6 +6,12 @@ import infrastructure.SimulationScheduler;
 import model.city.RoadNetwork;
 import model.taxi.Taxi;
 
+
+import view.SimulationWindow;
+
+import javax.swing.SwingUtilities;
+import java.lang.reflect.InvocationTargetException;
+
 public final class SimulationRuntime implements AutoCloseable {
 
     private final RoadNetwork roadNetwork;
@@ -13,6 +19,11 @@ public final class SimulationRuntime implements AutoCloseable {
     private final TaxiMovementService movementService;
     private final SimulationClock clock;
     private final SimulationScheduler scheduler;
+
+    private SimulationWindow window;
+
+    private boolean started;
+    private boolean closed;
 
     SimulationRuntime(
             RoadNetwork roadNetwork,
@@ -46,11 +57,68 @@ public final class SimulationRuntime implements AutoCloseable {
     }
 
     public void start() {
+
         scheduler.start();
+
+        started = true;
+    }
+
+    public void startWithView(Runnable onUserClose)
+            throws InterruptedException,
+            InvocationTargetException {
+
+        Runnable initializeView = () -> {
+
+            if (started || closed) {
+                throw new IllegalStateException(
+                        "Simulation cannot be initialized again"
+                );
+            }
+
+            try {
+
+                window = new SimulationWindow(
+                        roadNetwork,
+                        taxi,
+                        onUserClose
+                );
+
+                clock.addListener(
+                        elapsedSeconds ->
+                                window.requestRepaint()
+                );
+
+                window.show();
+
+                start();
+
+            } catch (RuntimeException e) {
+
+                close();
+
+                throw e;
+            }
+        };
+
+        if (SwingUtilities.isEventDispatchThread()) {
+
+            initializeView.run();
+
+        } else {
+
+            SwingUtilities.invokeAndWait(initializeView);
+        }
     }
 
     @Override
     public void close() {
+
         scheduler.close();
+
+        closed = true;
+
+        if (window != null) {
+            window.close();
+        }
     }
 }
