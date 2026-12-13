@@ -268,46 +268,6 @@ class GeographicalTaxiEnvironmentTest {
                 positionPercepts
         );
     }
-
-    @Test
-    void shouldAcceptGeographicalTransportationRequest() {
-
-        // Arrange
-        Structure action = ASSyntax.createStructure(
-                "accept_request",
-                ASSyntax.createString("request-1"),
-                ASSyntax.createNumber(B),
-                ASSyntax.createNumber(C)
-        );
-
-        GeographicalTransportationRequest expectedRequest =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
-
-        // Act
-        boolean result = environment.executeAction(
-                "taxi",
-                action
-        );
-
-        // Assert
-        assertTrue(result);
-
-        assertEquals(
-                Optional.of(expectedRequest),
-                runtime.taxi().getCurrentRequest()
-        );
-
-        assertFalse(runtime.taxi().isAvailable());
-        assertFalse(runtime.taxi().hasPassenger());
-        assertFalse(runtime.taxi().isMoving());
-
-        assertPositionPercept(A);
-    }
-
     @ParameterizedTest
     @ValueSource(strings = {
             "accept_request",
@@ -454,36 +414,6 @@ class GeographicalTaxiEnvironmentTest {
         assertTrue(runtime.taxi().getCurrentRequest().isEmpty());
     }
     @Test
-    void shouldPickUpPassengerThroughEnvironmentAction() {
-
-        // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        A,
-                        C
-                );
-
-        assertTrue(runtime.taxi().acceptRequest(request));
-
-        Structure action = ASSyntax.createStructure("pickup");
-
-        // Act
-        boolean result = environment.executeAction("taxi", action);
-
-        // Assert
-        assertTrue(result);
-        assertTrue(runtime.taxi().hasPassenger());
-        assertFalse(runtime.taxi().isAvailable());
-
-        assertEquals(
-                Optional.of(request),
-                runtime.taxi().getCurrentRequest()
-        );
-
-        assertPositionPercept(A);
-    }
-    @Test
     void shouldRejectPickupActionAtIncorrectNode() {
 
         // Arrange
@@ -556,46 +486,6 @@ class GeographicalTaxiEnvironmentTest {
         // Assert
         assertFalse(result);
         assertFalse(runtime.taxi().hasPassenger());
-    }
-    @Test
-    void shouldDropOffPassengerThroughEnvironmentAction() {
-
-        // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        A,
-                        B
-                );
-
-        assertTrue(runtime.taxi().acceptRequest(request));
-        assertTrue(runtime.taxi().pickup());
-
-        assertTrue(runtime.taxi().startMovement(
-                new Movement(A, B, 100.0, 0.0)
-        ));
-
-        assertTrue(runtime.taxi().advanceMovement(
-                100.0 / TAXI_SPEED
-        ));
-
-        Structure action = ASSyntax.createStructure("dropoff");
-
-        // Act
-        boolean result = environment.executeAction("taxi", action);
-
-        // Assert
-        assertTrue(result);
-        assertFalse(runtime.taxi().hasPassenger());
-        assertTrue(runtime.taxi().isAvailable());
-        assertTrue(runtime.taxi().getCurrentRequest().isEmpty());
-
-        assertEquals(
-                Optional.of(request.requestId()),
-                runtime.taxi().getLastCompletedRequestId()
-        );
-
-        assertPositionPercept(B);
     }
     @Test
     void shouldRejectDropoffActionAtIncorrectNode() {
@@ -713,75 +603,7 @@ class GeographicalTaxiEnvironmentTest {
                 runtime.taxi().getLastCompletedRequestId().isEmpty()
         );
     }
-    @Test
-    void shouldPerceiveTaxiAsAvailableInitially() {
 
-        assertTaxiStatusPercept("available");
-    }
-    @Test
-    void shouldPerceiveTaxiAsGoingToPickupAfterAcceptingRequest() {
-
-        // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
-
-        // Act
-        assertTrue(runtime.taxi().acceptRequest(request));
-
-        // Assert
-        assertTaxiStatusPercept("going_to_pickup");
-    }
-    @Test
-    void shouldPerceiveTaxiAsTransportingAfterPickup() {
-
-        // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        A,
-                        B
-                );
-
-        assertTrue(runtime.taxi().acceptRequest(request));
-
-        // Act
-        assertTrue(runtime.taxi().pickup());
-
-        // Assert
-        assertTaxiStatusPercept("transporting");
-    }
-    @Test
-    void shouldPerceiveTaxiAsAvailableAfterDropoff() {
-
-        // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        A,
-                        B
-                );
-
-        assertTrue(runtime.taxi().acceptRequest(request));
-        assertTrue(runtime.taxi().pickup());
-
-        assertTrue(runtime.taxi().startMovement(
-                new Movement(A, B, 100.0, 0.0)
-        ));
-
-        assertTrue(runtime.taxi().advanceMovement(
-                (100.0 / TAXI_SPEED) * 1.01
-        ));
-
-        // Act
-        assertTrue(runtime.taxi().dropOff());
-
-        // Assert
-        assertTaxiStatusPercept("available");
-    }
     private void assertTaxiStatusPercept(String expectedStatus) {
 
         List<Literal> statusPercepts =
@@ -803,79 +625,6 @@ class GeographicalTaxiEnvironmentTest {
                 ),
                 statusPercepts
         );
-    }
-    @Test
-    void shouldNotPerceiveCurrentRequestInitially() {
-
-        assertTrue(getCurrentRequestPercepts().isEmpty());
-    }
-    @Test
-    void shouldPerceiveCurrentRequestAfterAcceptance() {
-
-        // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
-
-        // Act
-        assertTrue(runtime.taxi().acceptRequest(request));
-
-        // Assert
-        assertCurrentRequestPercept(request);
-    }
-    @Test
-    void shouldPreserveCurrentRequestPerceptAfterPickup() {
-
-        // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        A,
-                        B
-                );
-
-        assertTrue(runtime.taxi().acceptRequest(request));
-
-        // Act
-        assertTrue(runtime.taxi().pickup());
-
-        // Assert
-        assertCurrentRequestPercept(request);
-        assertTaxiStatusPercept("transporting");
-    }
-    @Test
-    void shouldRemoveCurrentRequestPerceptAfterDropoff() {
-
-        // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        A,
-                        B
-                );
-
-        assertTrue(runtime.taxi().acceptRequest(request));
-        assertTrue(runtime.taxi().pickup());
-
-        assertTrue(runtime.taxi().startMovement(
-                new Movement(A, B, 100.0, 0.0)
-        ));
-
-        assertTrue(runtime.taxi().advanceMovement(
-                (100.0 / TAXI_SPEED) * 1.01
-        ));
-
-        assertCurrentRequestPercept(request);
-
-        // Act
-        assertTrue(runtime.taxi().dropOff());
-
-        // Assert
-        assertTrue(getCurrentRequestPercepts().isEmpty());
-        assertTaxiStatusPercept("available");
     }
     private List<Literal> getCurrentRequestPercepts() {
 
@@ -904,6 +653,7 @@ class GeographicalTaxiEnvironmentTest {
                 getCurrentRequestPercepts()
         );
     }
+
     @Test
     void shouldCompleteTransportationLifecycleThroughEnvironment() {
 
@@ -918,9 +668,17 @@ class GeographicalTaxiEnvironmentTest {
                 );
 
         // 1. Verify initial state
+        assertTrue(runtime.taxi().isAvailable());
+        assertFalse(runtime.taxi().hasPassenger());
+        assertFalse(runtime.taxi().isMoving());
+
+        assertTrue(runtime.taxi().getCurrentRequest().isEmpty());
+        assertTrue(runtime.taxi().getLastCompletedRequestId().isEmpty());
+
         assertPositionPercept(A);
         assertTaxiStatusPercept("available");
         assertTrue(getCurrentRequestPercepts().isEmpty());
+        assertNoMovingPercept();
 
         // 2. Accept transportation request
         assertTrue(environment.executeAction(
@@ -933,9 +691,19 @@ class GeographicalTaxiEnvironmentTest {
                 )
         ));
 
+        assertEquals(
+                Optional.of(request),
+                runtime.taxi().getCurrentRequest()
+        );
+
+        assertFalse(runtime.taxi().isAvailable());
+        assertFalse(runtime.taxi().hasPassenger());
+        assertFalse(runtime.taxi().isMoving());
+
+        assertPositionPercept(A);
         assertTaxiStatusPercept("going_to_pickup");
         assertCurrentRequestPercept(request);
-        assertPositionPercept(A);
+        assertNoMovingPercept();
 
         // 3. Travel towards pickup node
         assertTrue(environment.executeAction(
@@ -947,15 +715,22 @@ class GeographicalTaxiEnvironmentTest {
         ));
 
         assertTrue(runtime.taxi().isMoving());
+        assertFalse(runtime.taxi().hasPassenger());
 
         assertMovingPercept(A, B);
         assertPositionPercept(A);
         assertTaxiStatusPercept("going_to_pickup");
+        assertCurrentRequestPercept(request);
 
         completeActiveMovement();
 
-        assertPositionPercept(B);
+        assertEquals(B, runtime.taxi().getCurrentNode());
         assertFalse(runtime.taxi().isMoving());
+        assertFalse(runtime.taxi().hasPassenger());
+
+        assertPositionPercept(B);
+        assertTaxiStatusPercept("going_to_pickup");
+        assertCurrentRequestPercept(request);
         assertNoMovingPercept();
 
         // 4. Pick up passenger
@@ -964,9 +739,19 @@ class GeographicalTaxiEnvironmentTest {
                 ASSyntax.createStructure("pickup")
         ));
 
+        assertTrue(runtime.taxi().hasPassenger());
+        assertFalse(runtime.taxi().isAvailable());
+        assertFalse(runtime.taxi().isMoving());
+
+        assertEquals(
+                Optional.of(request),
+                runtime.taxi().getCurrentRequest()
+        );
+
+        assertPositionPercept(B);
         assertTaxiStatusPercept("transporting");
         assertCurrentRequestPercept(request);
-        assertTrue(runtime.taxi().hasPassenger());
+        assertNoMovingPercept();
 
         // 5. Travel towards destination
         assertTrue(environment.executeAction(
@@ -977,14 +762,26 @@ class GeographicalTaxiEnvironmentTest {
                 )
         ));
 
+        assertTrue(runtime.taxi().isMoving());
+        assertTrue(runtime.taxi().hasPassenger());
+
+        assertPositionPercept(B);
         assertMovingPercept(B, C);
         assertTaxiStatusPercept("transporting");
         assertCurrentRequestPercept(request);
 
         completeActiveMovement();
 
-        assertPositionPercept(C);
+        assertEquals(C, runtime.taxi().getCurrentNode());
         assertFalse(runtime.taxi().isMoving());
+        assertTrue(runtime.taxi().hasPassenger());
+        assertFalse(runtime.taxi().isAvailable());
+
+        assertTrue(runtime.taxi().getLastCompletedRequestId().isEmpty());
+
+        assertPositionPercept(C);
+        assertTaxiStatusPercept("transporting");
+        assertCurrentRequestPercept(request);
         assertNoMovingPercept();
 
         // 6. Drop off passenger
@@ -993,22 +790,28 @@ class GeographicalTaxiEnvironmentTest {
                 ASSyntax.createStructure("dropoff")
         ));
 
-        // 7. Verify final environmental state
-        assertPositionPercept(C);
-        assertTaxiStatusPercept("available");
-        assertTrue(getCurrentRequestPercepts().isEmpty());
-        assertNoMovingPercept();
+        // 7. Verify final domain state
+        assertEquals(C, runtime.taxi().getCurrentNode());
 
-        // Verify actual domain state
         assertTrue(runtime.taxi().isAvailable());
         assertFalse(runtime.taxi().hasPassenger());
+        assertFalse(runtime.taxi().isMoving());
+
         assertTrue(runtime.taxi().getCurrentRequest().isEmpty());
+        assertTrue(runtime.taxi().getActiveMovement().isEmpty());
 
         assertEquals(
                 Optional.of(requestId),
                 runtime.taxi().getLastCompletedRequestId()
         );
+
+        // Verify final environmental percepts
+        assertPositionPercept(C);
+        assertTaxiStatusPercept("available");
+        assertTrue(getCurrentRequestPercepts().isEmpty());
+        assertNoMovingPercept();
     }
+
     private void completeActiveMovement() {
 
         Movement movement = runtime.taxi()
