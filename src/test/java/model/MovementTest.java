@@ -6,25 +6,9 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class MovementTest {
+
     @Test
-    void shouldAdvanceMovementBySpecifiedDistance() {
-
-        // Arrange
-        Movement movement = new Movement(
-                101L, 102L, 50.0, 0.0
-        );
-
-        // Act
-        Movement updated = movement.advance(20.0);
-
-        // Assert
-        assertEquals(20.0, updated.distanceTravelled());
-        assertEquals(50.0, updated.totalDistance());
-        assertEquals(101L, updated.fromNodeId());
-        assertEquals(102L, updated.toNodeId());
-    }
-    @Test
-    void shouldNotModifyOriginalMovementWhenAdvanced() {
+    void shouldAdvanceMovementWithoutModifyingOriginal() {
 
         // Arrange
         Movement original = new Movement(
@@ -35,8 +19,16 @@ public class MovementTest {
         Movement updated = original.advance(20.0);
 
         // Assert
-        assertEquals(0.0, original.distanceTravelled());
-        assertEquals(20.0, updated.distanceTravelled());
+        assertEquals(
+                new Movement(101L, 102L, 50.0, 20.0),
+                updated
+        );
+
+        assertEquals(
+                new Movement(101L, 102L, 50.0, 0.0),
+                original
+        );
+
         assertNotSame(original, updated);
     }
     @Test
