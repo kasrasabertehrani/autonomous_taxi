@@ -54,7 +54,7 @@ class GeographicalTaxiNavigationTest {
 
             LocalAgArch taxi = startNavigationAgent(runner,
                     "+!test_find_path(Start, Destination) <- "
-                            + "navigation.find_path(Start, Destination, Route); "
+                            + "infrastructure.navigation.find_path(Start, Destination, Route); "
                             + "+calculated_route(Route).");
 
             Literal expectedRoute = ASSyntax.parseLiteral(

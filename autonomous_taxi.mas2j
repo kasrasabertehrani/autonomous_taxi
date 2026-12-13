@@ -1,0 +1,11 @@
+MAS autonomous_taxi {
+
+    infrastructure: Local
+
+    environment: infrastructure.controller.GeographicalTaxiEnvironment
+
+    agents:
+        taxi taxi.asl [goals="initialize_demo"];
+
+    aslSourcePath: "src/agt";
+}

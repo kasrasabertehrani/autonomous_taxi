@@ -1,0 +1,9 @@
+MAS taxi_test {
+
+    infrastructure: Local
+
+    agents:
+        taxi taxi.asl;
+
+    aslSourcePath: "src/agt";
+}

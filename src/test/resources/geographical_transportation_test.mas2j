@@ -1,9 +1,0 @@
-MAS geographical_transportation_test {
-
-    infrastructure: Local
-
-    agents:
-        taxi geographical_taxi.asl;
-
-    aslSourcePath: "src/agt";
-}

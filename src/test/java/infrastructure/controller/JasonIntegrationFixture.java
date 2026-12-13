@@ -23,10 +23,8 @@ final class JasonIntegrationFixture {
     static final double TAXI_SPEED = 10.0;
     static final Duration AGENT_TIMEOUT = Duration.ofSeconds(5);
 
-    static final String NAVIGATION_CONFIG =
-            "src/test/resources/geographical_navigation_test.mas2j";
-    static final String TRANSPORTATION_CONFIG =
-            "src/test/resources/geographical_transportation_test.mas2j";
+    static final String TAXI_CONFIG =
+            "src/test/resources/taxi_test.mas2j";
 
     private JasonIntegrationFixture() {
     }
@@ -58,7 +56,7 @@ final class JasonIntegrationFixture {
 
     static LocalAgArch startNavigationAgent(JasonTestRunner runner,
                                             String... plans) throws Exception {
-        LocalAgArch taxi = startAgent(runner, NAVIGATION_CONFIG, plans);
+        LocalAgArch taxi = startAgent(runner, TAXI_CONFIG, plans);
         Literal initialPosition = ASSyntax.createLiteral(
                 "position", ASSyntax.createNumber(A));
         await().atMost(AGENT_TIMEOUT).until(() -> agentBelieves(taxi, initialPosition));

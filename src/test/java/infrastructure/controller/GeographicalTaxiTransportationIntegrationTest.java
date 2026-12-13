@@ -32,7 +32,7 @@ class GeographicalTaxiTransportationIntegrationTest {
         try (SimulationRuntime runtime = createRuntime();
              JasonTestRunner runner = createRunner(runtime)) {
 
-            LocalAgArch taxi = startAgent(runner, TRANSPORTATION_CONFIG,
+            LocalAgArch taxi = startAgent(runner, TAXI_CONFIG,
                     REQUEST_DISCARDED_OBSERVER);
 
             Literal initialPosition = ASSyntax.createLiteral(
@@ -267,7 +267,7 @@ class GeographicalTaxiTransportationIntegrationTest {
         try (SimulationRuntime runtime = createRuntime();
              JasonTestRunner runner = createRunner(runtime)) {
 
-            LocalAgArch taxi = startAgent(runner, TRANSPORTATION_CONFIG,
+            LocalAgArch taxi = startAgent(runner, TAXI_CONFIG,
                     REQUEST_DISCARDED_OBSERVER);
 
             Literal initialPosition = ASSyntax.createLiteral(
@@ -387,7 +387,7 @@ class GeographicalTaxiTransportationIntegrationTest {
                             .isEmpty()
             );
 
-            LocalAgArch taxi = startAgent(runner, TRANSPORTATION_CONFIG,
+            LocalAgArch taxi = startAgent(runner, TAXI_CONFIG,
                     REQUEST_DISCARDED_OBSERVER);
 
             Literal initialPosition = ASSyntax.createLiteral(
@@ -511,7 +511,7 @@ class GeographicalTaxiTransportationIntegrationTest {
 
             assertTrue(secondRoute.size() > 1);
 
-            LocalAgArch taxi = startAgent(runner, TRANSPORTATION_CONFIG);
+            LocalAgArch taxi = startAgent(runner, TAXI_CONFIG);
 
             Literal initialPosition = ASSyntax.createLiteral(
                     "position",

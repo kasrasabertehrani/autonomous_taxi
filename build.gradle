@@ -86,18 +86,15 @@ task run(type: JavaExec, dependsOn: 'classes') {
     description = 'Runs the autonomous taxi simulation'
 
     mainClass = 'jason.infra.local.RunLocalMAS'
-    args = ['geographical_taxi.mas2j']
+    args = ['autonomous_taxi.mas2j']
 
     classpath = sourceSets.main.runtimeClasspath
 }
 
-tasks.register('runGeographical') {
-    dependsOn 'run'
-}
 
 shadowJar {
-    from('geographical_taxi.mas2j') {
-        rename 'geographical_taxi.mas2j', 'default.mas2j'
+    from('autonomous_taxi.mas2j') {
+        rename 'autonomous_taxi.mas2j', 'default.mas2j'
     }
     archiveFileName = "jason-${project.name}-all.jar" // the name must start with jacamo so that jacamo...jar is found in the classpath
     from (project.projectDir.absolutePath + '/src') {

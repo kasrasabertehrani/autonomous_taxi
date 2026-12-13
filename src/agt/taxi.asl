@@ -1,3 +1,11 @@
+// Temporary demonstration initialization
+
++!initialize_demo
+    <-
+        .wait(position(_));
+        .wait(taxi_state(available));
+        submit_demo_request.
+
 +request_transportation(Id, Pickup, Destination)
     [source(taxi_service)]
     : taxi_state(available) & not moving(_, _)
@@ -34,7 +42,7 @@
 +!navigate_to(Destination)
     : position(Current) & not moving(_, _)
     <-
-        navigation.find_path(Current, Destination, Route);
+        infrastructure.navigation.find_path(Current, Destination, Route);
         Route = [Current | Remaining];
         !follow_route(Remaining).
 
