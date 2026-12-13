@@ -104,6 +104,19 @@ task runJade (type: JavaExec, dependsOn: 'classes') {
     classpath sourceSets.main.runtimeClasspath
 }
 
+task runGeographical(type: JavaExec, dependsOn: 'classes') {
+
+    group = 'Jason'
+
+    description = 'Runs the geographical taxi simulation'
+
+    mainClass = 'jason.infra.local.RunLocalMAS'
+
+    args = ['geographical_taxi.mas2j']
+
+    classpath = sourceSets.main.runtimeClasspath
+}
+
 shadowJar {
     doFirst {
         copy {

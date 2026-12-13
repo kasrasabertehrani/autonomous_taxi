@@ -12,6 +12,7 @@ import jason.asSyntax.Literal;
 import jason.asSyntax.Structure;
 import jason.environment.Environment;
 import model.request.GeographicalTransportationRequest;
+import model.request.RequestId;
 import model.taxi.TaxiPositionSnapshot;
 import model.taxi.TaxiSnapshot;
 import model.taxi.TaxiTransportationSnapshot;
@@ -96,6 +97,12 @@ public class GeographicalTaxiEnvironment extends Environment {
             return false;
         }
 
+        if (action.getFunctor().equals("submit_demo_request")
+                && action.getArity() == 0) {
+
+            return submitDemoRequest();
+        }
+
         if (action.getFunctor().equals("move_to")
                 && action.getArity() == 1) {
 
@@ -156,6 +163,19 @@ public class GeographicalTaxiEnvironment extends Environment {
 
             super.stop();
         }
+    }
+
+    private boolean submitDemoRequest() {
+
+        GeographicalTransportationRequest request =
+                new GeographicalTransportationRequest(
+                        new RequestId("request-1"),
+                        2400707716L,
+                        1455212850L
+                );
+
+        return runtime.requestService()
+                .processRequest(request);
     }
 
 
