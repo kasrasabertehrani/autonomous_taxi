@@ -156,35 +156,6 @@ public class Taxi {
         return true;
     }
 
-    public synchronized boolean cancelBeforePickup(RequestId requestId) {
-
-        if (currentRequest == null || passengerOnBoard) {
-            return false;
-        }
-
-        if (!currentRequest.requestId().equals(requestId)) {
-            return false;
-        }
-
-        currentRequest = null;
-
-        return true;
-    }
-    public synchronized boolean earlyDropOff(RequestId requestId) {
-
-        if (currentRequest == null || !passengerOnBoard) {
-            return false;
-        }
-
-        if (!currentRequest.requestId().equals(requestId)) {
-            return false;
-        }
-
-        passengerOnBoard = false;
-        currentRequest = null;
-
-        return true;
-    }
     public synchronized boolean pickup() {
 
         if (!(currentRequest instanceof GeographicalTransportationRequest request)
