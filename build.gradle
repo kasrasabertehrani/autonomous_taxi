@@ -27,24 +27,22 @@ configurations {
 
 dependencies {
     implementation 'io.github.jason-lang:jason-interpreter:3.3.0'
-    testImplementation platform('io.cucumber:cucumber-bom:7.20.1')
-    testImplementation 'io.cucumber:cucumber-java'
-    testImplementation 'io.cucumber:cucumber-junit-platform-engine'
-    testImplementation 'org.awaitility:awaitility:4.2.2'
 
+    // JUnit
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
-    testImplementation 'org.junit.platform:junit-platform-suite'
-    testImplementation 'org.mockito:mockito-core:5.18.0'
-    testImplementation 'org.mockito:mockito-junit-jupiter:5.18.0'
-
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    // Mockito
+    testImplementation 'org.mockito:mockito-core:5.18.0'
 
     mockitoAgent('org.mockito:mockito-core:5.18.0') {
         transitive = false
     }
 
-    // to use locally installed jars:
+    // Asynchronous integration testing
+    testImplementation 'org.awaitility:awaitility:4.2.2'
+
     implementation fileTree(dir: 'lib', include: '*.jar')
 }
 
@@ -82,35 +80,21 @@ sourceSets {
     }
 }
 
-task run (type: JavaExec, dependsOn: 'classes') {
+task run(type: JavaExec, dependsOn: 'classes') {
+
     group = 'Jason'
-    description 'runs the application'
+    description = 'Runs the autonomous taxi simulation'
+
     mainClass = 'jason.infra.local.RunLocalMAS'
     args = ['autonomous_taxi.mas2j']
-	// options:
-	//     args = ['autonomous_taxi.mas2j', '--debug', '--no-net', '--empty-mas']
-	//     args = ['autonomous_taxi.mas2j', '--log-conf', 'l.p'] // to use file l.p to configure logging
-    classpath sourceSets.main.runtimeClasspath
+
+    classpath = sourceSets.main.runtimeClasspath
 }
 
-task runJade (type: JavaExec, dependsOn: 'classes') {
-    group = 'Jason'
-    description 'runs the application with Jade infrastructure'
-    mainClass = 'jason.infra.jade.RunJadeMAS'
-    args = [ 'autonomous_taxi.mas2j', '-gui' ]
-    // options:
-    //     args = ['autonomous_taxi.mas2j', '-gui', '-sniffer' ]
-    // and all usual JADE options for jade.Boot
-    classpath sourceSets.main.runtimeClasspath
-}
 
 shadowJar {
-    doFirst {
-        copy {
-            from 'autonomous_taxi.mas2j'
-            rename 'autonomous_taxi.mas2j','default.mas2j'
-            into project.projectDir.absolutePath + '/'
-        }
+    from('autonomous_taxi.mas2j') {
+        rename 'autonomous_taxi.mas2j', 'default.mas2j'
     }
     archiveFileName = "jason-${project.name}-all.jar" // the name must start with jacamo so that jacamo...jar is found in the classpath
     from (project.projectDir.absolutePath + '/src') {
@@ -128,9 +112,8 @@ shadowJar {
     from (project.buildDir.absolutePath + '/jcm') {
         include '**/*'
     }
-    from (project.projectDir.absolutePath + '/') {
+    from(project.projectDir.absolutePath + '/') {
         include '*.properties'
-        include 'default.mas2j'
     }
 
     manifest {

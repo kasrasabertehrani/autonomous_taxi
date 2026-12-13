@@ -1,11 +1,16 @@
+
 package application;
 
 import model.city.Node;
 import model.city.RoadNetwork;
 import model.taxi.Movement;
 import model.taxi.Taxi;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Map;
 
@@ -17,6 +22,8 @@ class TaxiMovementServiceTest {
     private static final long B = 102L;
     private static final long C = 103L;
 
+    private static final double TAXI_SPEED = 10.0;
+
     private RoadNetwork roadNetwork;
     private Taxi taxi;
     private TaxiMovementService movementService;
@@ -24,18 +31,18 @@ class TaxiMovementServiceTest {
     @BeforeEach
     void setUp() {
 
-        Map<Long, Node> nodes = Map.of(
-                A, new Node(A, 44.5110, 11.3470),
-                B, new Node(B, 44.5115, 11.3470),
-                C, new Node(C, 44.5120, 11.3470)
+        roadNetwork = new RoadNetwork(
+                Map.of(
+                        A, new Node(A, 44.5110, 11.3470),
+                        B, new Node(B, 44.5115, 11.3470),
+                        C, new Node(C, 44.5120, 11.3470)
+                )
         );
-
-        roadNetwork = new RoadNetwork(nodes);
 
         roadNetwork.addEdge(A, B, 50.0);
         roadNetwork.addEdge(B, C, 30.0);
 
-        taxi = new Taxi(A, 10.0);
+        taxi = new Taxi(A, TAXI_SPEED);
 
         movementService = new TaxiMovementService(
                 roadNetwork,
@@ -44,7 +51,7 @@ class TaxiMovementServiceTest {
     }
 
     @Test
-    void shouldStartMovementTowardsAdjacentNode() {
+    void shouldInitializeMovementTowardsAdjacentNode() {
 
         // Act
         boolean result = movementService.startMovement(B);
@@ -52,107 +59,79 @@ class TaxiMovementServiceTest {
         // Assert
         assertTrue(result);
         assertTrue(taxi.isMoving());
-        assertTrue(taxi.getActiveMovement().isPresent());
-    }
-
-    @Test
-    void shouldInitializeMovementWithCorrectProperties() {
-
-        // Act
-        assertTrue(movementService.startMovement(B));
-
-        Movement movement = taxi.getActiveMovement()
-                .orElseThrow();
-
-        // Assert
-        assertEquals(A, movement.fromNodeId());
-        assertEquals(B, movement.toNodeId());
-        assertEquals(50.0, movement.totalDistance());
-        assertEquals(0.0, movement.distanceTravelled());
-    }
-
-    @Test
-    void shouldRemainAtLastReachedNodeWhenMovementStarts() {
-
-        // Act
-        assertTrue(movementService.startMovement(B));
-
-        // Assert
         assertEquals(A, taxi.getCurrentNode());
+
+        assertEquals(
+                new Movement(A, B, 50.0, 0.0),
+                taxi.getActiveMovement().orElseThrow()
+        );
     }
 
-    @Test
-    void shouldRejectMovementToNonAdjacentNode() {
-
-        // Act
-        boolean result = movementService.startMovement(C);
-
-        // Assert
-        assertFalse(result);
-        assertFalse(taxi.isMoving());
-        assertTrue(taxi.getActiveMovement().isEmpty());
-        assertEquals(A, taxi.getCurrentNode());
-    }
-
-    @Test
-    void shouldRejectMovementAgainstOneWayRoad() {
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+            "Non-adjacent destination, 101, 103",
+            "Against one-way road, 102, 101",
+            "Unknown destination, 101, 999",
+            "Current node without connecting edge, 101, 101"
+    })
+    void shouldRejectMovementWithoutValidConnectingEdge(
+            String scenario,
+            long initialNode,
+            long destination
+    ) {
 
         // Arrange
-        Taxi secondTaxi = new Taxi(B, 10.0);
+        Taxi stationaryTaxi = new Taxi(
+                initialNode,
+                TAXI_SPEED
+        );
 
         TaxiMovementService service =
                 new TaxiMovementService(
                         roadNetwork,
-                        secondTaxi
+                        stationaryTaxi
                 );
 
         // Act
-        boolean result = service.startMovement(A);
+        boolean result = service.startMovement(destination);
 
         // Assert
         assertFalse(result);
-        assertFalse(secondTaxi.isMoving());
-        assertTrue(secondTaxi.getActiveMovement().isEmpty());
-        assertEquals(B, secondTaxi.getCurrentNode());
+        assertFalse(stationaryTaxi.isMoving());
+        assertTrue(
+                stationaryTaxi.getActiveMovement().isEmpty()
+        );
+
+        assertEquals(
+                initialNode,
+                stationaryTaxi.getCurrentNode()
+        );
     }
 
-    @Test
-    void shouldRejectMovementToNonexistentNode() {
-
-        // Act
-        boolean result = movementService.startMovement(999L);
-
-        // Assert
-        assertFalse(result);
-        assertFalse(taxi.isMoving());
-        assertTrue(taxi.getActiveMovement().isEmpty());
-        assertEquals(A, taxi.getCurrentNode());
-    }
-
-    @Test
-    void shouldRejectMovementToCurrentNodeWithoutConnectingEdge() {
-
-        // Act
-        boolean result = movementService.startMovement(A);
-
-        // Assert
-        assertFalse(result);
-        assertFalse(taxi.isMoving());
-        assertTrue(taxi.getActiveMovement().isEmpty());
-        assertEquals(A, taxi.getCurrentNode());
-    }
-
-    @Test
-    void shouldRejectNewMovementWhileAlreadyMoving() {
+    @ParameterizedTest
+    @ValueSource(longs = {B, C})
+    void shouldPreserveActiveMovementWhenNewMovementIsRejected(
+            long destination
+    ) {
 
         // Arrange
+        roadNetwork.addEdge(A, C, 80.0);
+
         assertTrue(movementService.startMovement(B));
+
+        movementService.tick(1.0);
 
         Movement original = taxi.getActiveMovement()
                 .orElseThrow();
 
+        assertEquals(
+                new Movement(A, B, 50.0, 10.0),
+                original
+        );
+
         // Act
-        boolean result = movementService.startMovement(B);
+        boolean result =
+                movementService.startMovement(destination);
 
         // Assert
         assertFalse(result);

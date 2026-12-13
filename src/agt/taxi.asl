@@ -1,118 +1,73 @@
-taxi_state(available, none).
+// Temporary demonstration initialization
 
-!startup.
-
-+!startup <-
-    ready.
-
-+position(X, Y)[source(percept)] <-
-    .print("Taxi current location is: (", X, ", ", Y, ")").
-
-
-+request_transportation(Id, PX, PY, DX, DY)[source(taxi_service)] <-
-    !serve_request(Id, PX, PY, DX, DY).
-
-+!serve_request(Id, PX, PY, DX, DY) <-
-    accept_request(Id, PX, PY, DX, DY);
-
-    -taxi_state(available, none);
-    +taxi_state(going_to_pickup, Id);
-
-    .print("Transportation request accepted: ", Id);
-
-    !navigate(PX, PY);
-
-    pickup;
-
-    -taxi_state(going_to_pickup, Id);
-    +taxi_state(transporting, Id);
-
-    .print("Passenger picked up successfully.");
-
-    !navigate(DX, DY);
-
-    dropoff;
-
-    -taxi_state(transporting, Id);
-    +taxi_state(available, none);
-
-    .print("Transportation request completed: ", Id).
-
-@cancel_before_pickup_plan[atomic]
-+cancel_transportation(Id)[source(taxi_service)]
-    : taxi_state(going_to_pickup, Id)
++!initialize_demo
     <-
-    cancel_before_pickup(Id);
+        .wait(position(_));
+        .wait(taxi_state(available));
+        submit_demo_request.
 
-    .drop_intention(serve_request(Id, _, _, _, _));
-
-    -taxi_state(going_to_pickup, Id);
-    +taxi_state(available, none);
-
-    -cancel_transportation(Id)[source(taxi_service)];
-
-    .print("Transportation request cancelled before pickup: ", Id).
-
-
-@cancel_during_transportation_plan[atomic]
-+cancel_transportation(Id)[source(taxi_service)]
-    : taxi_state(transporting, Id)
++request_transportation(Id, Pickup, Destination)
+    [source(taxi_service)]
+    : taxi_state(available) & not moving(_, _)
     <-
-    early_dropoff(Id);
+        !serve_request(Id, Pickup, Destination).
 
-    .drop_intention(serve_request(Id, _, _, _, _));
 
-    -taxi_state(transporting, Id);
-    +taxi_state(available, none);
-
-    -cancel_transportation(Id)[source(taxi_service)];
-
-    .print("Transportation cancelled during journey: ", Id).
-
-@discard_outdated_cancellation
-+cancel_transportation(Id)[source(taxi_service)]
-    : taxi_state(_, _)
-      & not taxi_state(going_to_pickup, Id)
-      & not taxi_state(transporting, Id)
++request_transportation(Id, Pickup, Destination)
+    [source(taxi_service)]
+    : not taxi_state(available) | moving(_, _)
     <-
-    -cancel_transportation(Id)[source(taxi_service)].
-
-// Destination reached
-+!navigate(TX, TY) : position(TX, TY) <-
-    .print("Destination reached.").
+        -request_transportation(Id, Pickup, Destination)
+            [source(taxi_service)].
 
 
-// Move east
-+!navigate(TX, TY) : position(X, Y) & X < TX <-
-    NewX = X + 1;
-    move(east);
-    .wait(position(NewX, Y), 2000);
-    .wait(1000);
-    !navigate(TX, TY).
+
++!serve_request(Id, Pickup, Destination)
+    : taxi_state(available) & not moving(_, _)
+    <-
+        accept_request(Id, Pickup, Destination);
+        !navigate_to(Pickup);
+        pickup;
+        !navigate_to(Destination);
+        dropoff;
+        -request_transportation(Id, Pickup, Destination)
+            [source(taxi_service)].
+
+-!serve_request(Id, Pickup, Destination)
+    <-
+        .print("Transportation goal failed: ", Id);
+        -request_transportation(Id, Pickup, Destination)
+            [source(taxi_service)].
+
++!navigate_to(Destination)
+    : position(Current) & not moving(_, _)
+    <-
+        infrastructure.navigation.find_path(Current, Destination, Route);
+        Route = [Current | Remaining];
+        !follow_route(Remaining).
 
 
-// Move west
-+!navigate(TX, TY) : position(X, Y) & X > TX <-
-    NewX = X - 1;
-    move(west);
-    .wait(position(NewX, Y), 2000);
-    .wait(1000);
-    !navigate(TX, TY).
++!follow_route([])
+    <-
+        true.
 
 
-// Move south
-+!navigate(TX, TY) : position(TX, Y) & Y < TY <-
-    NewY = Y + 1;
-    move(south);
-    .wait(position(TX, NewY), 2000);
-    .wait(1000);
-    !navigate(TX, TY).
++!follow_route([Next | Remaining])
+    <-
+        !travel_to_adjacent_node(Next);
+        !follow_route(Remaining).
 
 
-// Move north
-+!navigate(TX, TY) : position(TX, Y) & Y > TY <-
-    NewY = Y - 1;
-    move(north);
-    .wait(position(TX, NewY), 2000);
-    .wait(1000);
-    !navigate(TX, TY).
++!travel_to_adjacent_node(Destination)
+    : position(Destination) & not moving(_, _)
+    <-
+        true.
+
+
++!travel_to_adjacent_node(Destination)
+    : position(Current)
+      & Current \== Destination
+      & not moving(_, _)
+    <-
+        move_to(Destination);
+        .wait(position(Destination)).
