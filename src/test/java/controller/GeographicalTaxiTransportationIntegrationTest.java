@@ -30,511 +30,7 @@ class GeographicalTaxiTransportationIntegrationTest {
     private static final double TAXI_SPEED = 10.0;
 
     @Test
-    void shouldAutonomouslyAcceptTransportationRequest()
-            throws Exception {
-
-        // Arrange
-        try (
-                SimulationRuntime runtime =
-                        new SimulationBootstrap().initialize(
-                                "/filtered_map.osm",
-                                A,
-                                TAXI_SPEED,
-                                50
-                        );
-
-                JasonTestRunner runner =
-                        new JasonTestRunner(
-                                new GeographicalTaxiEnvironment(runtime)
-                        )
-        ) {
-
-            int result = runner.init(new String[]{
-                    "src/test/resources/geographical_transportation_test.mas2j",
-                    "--no-net"
-            });
-
-            assertEquals(0, result);
-
-            runner.create();
-
-            LocalAgArch taxi = runner.getAg("taxi");
-
-            assertNotNull(taxi);
-
-            runner.start();
-
-            Literal initialPosition = ASSyntax.createLiteral(
-                    "position",
-                    ASSyntax.createNumber(A)
-            );
-
-            Literal availableStatus =
-                    ASSyntax.parseLiteral(
-                            "taxi_state(available)"
-                    );
-
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() ->
-                            agentBelieves(taxi, initialPosition)
-                                    && agentBelieves(taxi, availableStatus)
-                    );
-
-            GeographicalTransportationRequest request =
-                    new GeographicalTransportationRequest(
-                            new RequestId("request-1"),
-                            B,
-                            C
-                    );
-
-            // Act
-            assertTrue(
-                    runtime.requestService()
-                            .processRequest(request)
-            );
-
-            // Assert actual domain state
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() ->
-                            runtime.taxi()
-                                    .getCurrentRequest()
-                                    .equals(Optional.of(request))
-                    );
-
-            assertFalse(runtime.taxi().isAvailable());
-            assertFalse(runtime.taxi().hasPassenger());
-
-            // Assert agent's environmental beliefs
-            Literal expectedStatus =
-                    ASSyntax.parseLiteral(
-                            "taxi_state(going_to_pickup)"
-                    );
-
-            Literal expectedRequest = ASSyntax.createLiteral(
-                    "current_request",
-                    ASSyntax.createString("request-1"),
-                    ASSyntax.createNumber(B),
-                    ASSyntax.createNumber(C)
-            );
-
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() ->
-                            agentBelieves(taxi, expectedStatus)
-                                    && agentBelieves(taxi, expectedRequest)
-                    );
-        }
-    }
-
-    @Test
-    void shouldAutonomouslyNavigateTowardsPickupLocation()
-            throws Exception {
-
-        // Arrange
-        try (
-                SimulationRuntime runtime =
-                        new SimulationBootstrap().initialize(
-                                "/filtered_map.osm",
-                                A,
-                                TAXI_SPEED,
-                                50
-                        );
-
-                JasonTestRunner runner =
-                        new JasonTestRunner(
-                                new GeographicalTaxiEnvironment(runtime)
-                        )
-        ) {
-
-            int result = runner.init(new String[]{
-                    "src/test/resources/geographical_transportation_test.mas2j",
-                    "--no-net"
-            });
-
-            assertEquals(0, result);
-
-            runner.create();
-
-            LocalAgArch taxi = runner.getAg("taxi");
-
-            assertNotNull(taxi);
-
-            runner.start();
-
-            Literal initialPosition = ASSyntax.createLiteral(
-                    "position",
-                    ASSyntax.createNumber(A)
-            );
-
-            Literal availableStatus = ASSyntax.parseLiteral(
-                    "taxi_state(available)"
-            );
-
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() ->
-                            agentBelieves(taxi, initialPosition)
-                                    && agentBelieves(taxi, availableStatus)
-                    );
-
-            GeographicalTransportationRequest request =
-                    new GeographicalTransportationRequest(
-                            new RequestId("request-1"),
-                            B,
-                            C
-                    );
-
-            // Act
-            assertTrue(
-                    runtime.requestService()
-                            .processRequest(request)
-            );
-
-            // Assert autonomous request acceptance
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() ->
-                            runtime.taxi()
-                                    .getCurrentRequest()
-                                    .equals(Optional.of(request))
-                    );
-
-            // Assert autonomous movement initiation
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() -> runtime.taxi().isMoving());
-
-            Movement movement = runtime.taxi()
-                    .getActiveMovement()
-                    .orElseThrow();
-
-            assertEquals(A, movement.fromNodeId());
-            assertEquals(B, movement.toNodeId());
-
-            assertFalse(runtime.taxi().hasPassenger());
-
-            // Verify the agent perceives its movement
-            Literal expectedMovement = ASSyntax.createLiteral(
-                    "moving",
-                    ASSyntax.createNumber(A),
-                    ASSyntax.createNumber(B)
-            );
-
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() ->
-                            agentBelieves(taxi, expectedMovement)
-                    );
-
-            // Advance simulated time until arrival
-            runtime.clock().tick(
-                    (movement.totalDistance() / TAXI_SPEED) * 1.01
-            );
-
-            // Verify actual arrival
-            assertEquals(B, runtime.taxi().getCurrentNode());
-
-            // Verify the agent perceives its arrival
-            Literal expectedPosition = ASSyntax.createLiteral(
-                    "position",
-                    ASSyntax.createNumber(B)
-            );
-
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() ->
-                            agentBelieves(taxi, expectedPosition)
-                    );
-        }
-    }
-    @Test
-    void shouldAutonomouslyPickUpPassengerAfterArrival()
-            throws Exception {
-
-        // Arrange
-        try (
-                SimulationRuntime runtime =
-                        new SimulationBootstrap().initialize(
-                                "/filtered_map.osm",
-                                A,
-                                TAXI_SPEED,
-                                50
-                        );
-
-                JasonTestRunner runner =
-                        new JasonTestRunner(
-                                new GeographicalTaxiEnvironment(runtime)
-                        )
-        ) {
-
-            int result = runner.init(new String[]{
-                    "src/test/resources/geographical_transportation_test.mas2j",
-                    "--no-net"
-            });
-
-            assertEquals(0, result);
-
-            runner.create();
-
-            LocalAgArch taxi = runner.getAg("taxi");
-
-            assertNotNull(taxi);
-
-            runner.start();
-
-            Literal initialPosition = ASSyntax.createLiteral(
-                    "position",
-                    ASSyntax.createNumber(A)
-            );
-
-            Literal availableStatus = ASSyntax.parseLiteral(
-                    "taxi_state(available)"
-            );
-
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() ->
-                            agentBelieves(taxi, initialPosition)
-                                    && agentBelieves(taxi, availableStatus)
-                    );
-
-            GeographicalTransportationRequest request =
-                    new GeographicalTransportationRequest(
-                            new RequestId("request-1"),
-                            B,
-                            C
-                    );
-
-            // Act
-            assertTrue(
-                    runtime.requestService()
-                            .processRequest(request)
-            );
-
-            // Wait for autonomous movement towards pickup
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() -> runtime.taxi().isMoving());
-
-            Movement movement = runtime.taxi()
-                    .getActiveMovement()
-                    .orElseThrow();
-
-            assertEquals(A, movement.fromNodeId());
-            assertEquals(B, movement.toNodeId());
-
-            assertFalse(runtime.taxi().hasPassenger());
-
-            // Advance time partially
-            runtime.clock().tick(
-                    (movement.totalDistance() / TAXI_SPEED) * 0.5
-            );
-
-            assertTrue(runtime.taxi().isMoving());
-            assertFalse(runtime.taxi().hasPassenger());
-
-            // Complete movement towards pickup
-            runtime.clock().tick(
-                    (movement.totalDistance() / TAXI_SPEED) * 0.51
-            );
-
-            // Assert autonomous pickup
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() -> runtime.taxi().hasPassenger());
-
-            assertEquals(B, runtime.taxi().getCurrentNode());
-            assertFalse(runtime.taxi().isAvailable());
-
-            assertEquals(
-                    Optional.of(request),
-                    runtime.taxi().getCurrentRequest()
-            );
-
-            assertTrue(
-                    runtime.taxi()
-                            .getLastCompletedRequestId()
-                            .isEmpty()
-            );
-
-            // Verify the agent perceives the new state
-            Literal transportingStatus = ASSyntax.parseLiteral(
-                    "taxi_state(transporting)"
-            );
-
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() ->
-                            agentBelieves(taxi, transportingStatus)
-                    );
-        }
-    }
-    @Test
-    void shouldAutonomouslyNavigateTowardsDestinationAfterPickup()
-            throws Exception {
-
-        // Arrange
-        try (
-                SimulationRuntime runtime =
-                        new SimulationBootstrap().initialize(
-                                "/filtered_map.osm",
-                                A,
-                                TAXI_SPEED,
-                                50
-                        );
-
-                JasonTestRunner runner =
-                        new JasonTestRunner(
-                                new GeographicalTaxiEnvironment(runtime)
-                        )
-        ) {
-
-            int result = runner.init(new String[]{
-                    "src/test/resources/geographical_transportation_test.mas2j",
-                    "--no-net"
-            });
-
-            assertEquals(0, result);
-
-            runner.create();
-
-            LocalAgArch taxi = runner.getAg("taxi");
-
-            assertNotNull(taxi);
-
-            runner.start();
-
-            Literal initialPosition = ASSyntax.createLiteral(
-                    "position",
-                    ASSyntax.createNumber(A)
-            );
-
-            Literal availableStatus = ASSyntax.parseLiteral(
-                    "taxi_state(available)"
-            );
-
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() ->
-                            agentBelieves(taxi, initialPosition)
-                                    && agentBelieves(taxi, availableStatus)
-                    );
-
-            GeographicalTransportationRequest request =
-                    new GeographicalTransportationRequest(
-                            new RequestId("request-1"),
-                            B,
-                            C
-                    );
-
-            // Act
-            assertTrue(
-                    runtime.requestService()
-                            .processRequest(request)
-            );
-
-            // Wait for autonomous movement towards pickup
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() -> runtime.taxi().isMoving());
-
-            Movement pickupMovement = runtime.taxi()
-                    .getActiveMovement()
-                    .orElseThrow();
-
-            assertEquals(A, pickupMovement.fromNodeId());
-            assertEquals(B, pickupMovement.toNodeId());
-
-            // Complete movement towards pickup
-            runtime.clock().tick(
-                    (pickupMovement.totalDistance() / TAXI_SPEED)
-                            * 1.01
-            );
-
-            // Wait for autonomous pickup
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() -> runtime.taxi().hasPassenger());
-
-            // Wait for autonomous movement towards destination
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() -> runtime.taxi().isMoving());
-
-            Movement destinationMovement = runtime.taxi()
-                    .getActiveMovement()
-                    .orElseThrow();
-
-            assertEquals(B, destinationMovement.fromNodeId());
-            assertEquals(C, destinationMovement.toNodeId());
-
-            assertTrue(runtime.taxi().hasPassenger());
-            assertFalse(runtime.taxi().isAvailable());
-
-            assertEquals(
-                    Optional.of(request),
-                    runtime.taxi().getCurrentRequest()
-            );
-
-            // Verify the agent perceives the second movement
-            Literal expectedMovement = ASSyntax.createLiteral(
-                    "moving",
-                    ASSyntax.createNumber(B),
-                    ASSyntax.createNumber(C)
-            );
-
-            Literal transportingStatus = ASSyntax.parseLiteral(
-                    "taxi_state(transporting)"
-            );
-
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() ->
-                            agentBelieves(taxi, expectedMovement)
-                                    && agentBelieves(taxi, transportingStatus)
-                    );
-
-            // Advance time halfway towards destination
-            runtime.clock().tick(
-                    (destinationMovement.totalDistance() / TAXI_SPEED)
-                            * 0.5
-            );
-
-            assertTrue(runtime.taxi().isMoving());
-            assertTrue(runtime.taxi().hasPassenger());
-
-            assertTrue(
-                    runtime.taxi()
-                            .getLastCompletedRequestId()
-                            .isEmpty()
-            );
-
-            // Complete movement towards destination
-            runtime.clock().tick(
-                    (destinationMovement.totalDistance() / TAXI_SPEED)
-                            * 0.51
-            );
-
-            // Verify actual arrival
-            assertEquals(C, runtime.taxi().getCurrentNode());
-
-            // Verify perceived arrival
-            Literal expectedPosition = ASSyntax.createLiteral(
-                    "position",
-                    ASSyntax.createNumber(C)
-            );
-
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() ->
-                            agentBelieves(taxi, expectedPosition)
-                    );
-        }
-    }
-    @Test
-    void shouldAutonomouslyDropOffPassengerAndCompleteRequest()
+    void shouldAutonomouslyCompleteTransportationLifecycle()
             throws Exception {
 
         // Arrange
@@ -606,6 +102,30 @@ class GeographicalTaxiTransportationIntegrationTest {
                             .processRequest(request)
             );
 
+            // Wait for autonomous acceptance before advancing time.
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> runtime.taxi().getCurrentRequest()
+                            .equals(Optional.of(request)));
+
+            assertFalse(runtime.taxi().isAvailable());
+            assertFalse(runtime.taxi().hasPassenger());
+
+            Literal goingToPickup = ASSyntax.parseLiteral(
+                    "taxi_state(going_to_pickup)"
+            );
+            Literal expectedRequest = ASSyntax.createLiteral(
+                    "current_request",
+                    ASSyntax.createString(requestId.id()),
+                    ASSyntax.createNumber(B),
+                    ASSyntax.createNumber(C)
+            );
+
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> agentBelieves(taxi, goingToPickup)
+                            && agentBelieves(taxi, expectedRequest));
+
             // Wait for movement towards pickup
             await()
                     .atMost(Duration.ofSeconds(5))
@@ -618,16 +138,47 @@ class GeographicalTaxiTransportationIntegrationTest {
             assertEquals(A, pickupMovement.fromNodeId());
             assertEquals(B, pickupMovement.toNodeId());
 
-            // Complete movement towards pickup
-            runtime.clock().tick(
-                    (pickupMovement.totalDistance() / TAXI_SPEED)
-                            * 1.01
+            assertFalse(runtime.taxi().hasPassenger());
+            assertEquals(A, runtime.taxi().getCurrentNode());
+
+            Literal movingToPickup = ASSyntax.createLiteral(
+                    "moving", ASSyntax.createNumber(A), ASSyntax.createNumber(B)
             );
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> agentBelieves(taxi, movingToPickup));
+
+            double pickupTravelTime = pickupMovement.totalDistance() / TAXI_SPEED;
+            runtime.clock().tick(pickupTravelTime * 0.5);
+
+            assertTrue(runtime.taxi().isMoving());
+            assertFalse(runtime.taxi().hasPassenger());
+            assertEquals(A, runtime.taxi().getCurrentNode());
+            assertTrue(runtime.taxi().getLastCompletedRequestId().isEmpty());
+
+            // Complete movement towards pickup.
+            runtime.clock().tick(pickupTravelTime * 0.51);
+            assertEquals(B, runtime.taxi().getCurrentNode());
 
             // Wait for autonomous pickup
             await()
                     .atMost(Duration.ofSeconds(5))
                     .until(() -> runtime.taxi().hasPassenger());
+
+            assertEquals(B, runtime.taxi().getCurrentNode());
+            assertFalse(runtime.taxi().isAvailable());
+            assertEquals(Optional.of(request), runtime.taxi().getCurrentRequest());
+            assertTrue(runtime.taxi().getLastCompletedRequestId().isEmpty());
+
+            Literal positionB = ASSyntax.createLiteral(
+                    "position", ASSyntax.createNumber(B)
+            );
+            Literal transporting = ASSyntax.parseLiteral("taxi_state(transporting)");
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> agentBelieves(taxi, positionB)
+                            && agentBelieves(taxi, transporting)
+                            && agentBelieves(taxi, expectedRequest));
 
             // Wait for movement towards destination
             await()
@@ -643,6 +194,14 @@ class GeographicalTaxiTransportationIntegrationTest {
 
             assertTrue(runtime.taxi().hasPassenger());
 
+            Literal movingToDestination = ASSyntax.createLiteral(
+                    "moving", ASSyntax.createNumber(B), ASSyntax.createNumber(C)
+            );
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> agentBelieves(taxi, movingToDestination)
+                            && agentBelieves(taxi, transporting));
+
             // Advance time halfway towards destination
             runtime.clock().tick(
                     (destinationMovement.totalDistance() / TAXI_SPEED)
@@ -651,6 +210,8 @@ class GeographicalTaxiTransportationIntegrationTest {
 
             assertTrue(runtime.taxi().hasPassenger());
             assertTrue(runtime.taxi().isMoving());
+            assertEquals(B, runtime.taxi().getCurrentNode());
+            assertEquals(Optional.of(request), runtime.taxi().getCurrentRequest());
 
             assertTrue(
                     runtime.taxi()
@@ -663,6 +224,8 @@ class GeographicalTaxiTransportationIntegrationTest {
                     (destinationMovement.totalDistance() / TAXI_SPEED)
                             * 0.51
             );
+
+            assertEquals(C, runtime.taxi().getCurrentNode());
 
             // Assert autonomous request completion
             await()
