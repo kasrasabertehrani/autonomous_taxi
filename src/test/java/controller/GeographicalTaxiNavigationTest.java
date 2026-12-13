@@ -369,6 +369,323 @@ class GeographicalTaxiNavigationTest {
             assertFalse(runtime.taxi().isMoving());
         }
     }
+    @Test
+    void shouldFollowRouteRecursively() throws Exception {
+
+        // Arrange
+        try (SimulationRuntime runtime =
+                     new SimulationBootstrap().initialize(
+                             "/filtered_map.osm",
+                             A,
+                             TAXI_SPEED,
+                             50
+                     );
+
+             JasonTestRunner runner =
+                     new JasonTestRunner(
+                             new GeographicalTaxiEnvironment(runtime)
+                     )) {
+
+            int result = runner.init(new String[]{
+                    "src/test/resources/geographical_navigation_test.mas2j",
+                    "--no-net"
+            });
+
+            assertEquals(0, result);
+
+            runner.create();
+
+            LocalAgArch taxi = runner.getAg("taxi");
+
+            assertNotNull(taxi);
+
+            taxi.getTS().getAg().getPL().add(
+                    ASSyntax.parsePlan(
+                            "+!test_follow_route(Route) <- "
+                                    + "!follow_route(Route); "
+                                    + "+route_completed."
+                    )
+            );
+
+            runner.start();
+
+            Literal initialPosition = ASSyntax.createLiteral(
+                    "position",
+                    ASSyntax.createNumber(A)
+            );
+
+            Literal completed =
+                    ASSyntax.createLiteral("route_completed");
+
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> agentBelieves(
+                            taxi, initialPosition
+                    ));
+
+            // Act: assign the route
+            Literal goal = ASSyntax.parseLiteral(
+                    "test_follow_route([" + B + "," + C + "])"
+            );
+
+            taxi.receiveMsg(
+                    new Message(
+                            "achieve",
+                            "test_runner",
+                            "taxi",
+                            goal
+                    )
+            );
+
+            // Assert: first movement begins
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> runtime.taxi().isMoving());
+
+            Movement firstMovement = runtime.taxi()
+                    .getActiveMovement()
+                    .orElseThrow();
+
+            assertEquals(A, firstMovement.fromNodeId());
+            assertEquals(B, firstMovement.toNodeId());
+
+            double firstTravelTime =
+                    firstMovement.totalDistance() / TAXI_SPEED;
+
+            // Act: advance halfway towards B
+            runtime.clock().tick(firstTravelTime * 0.5);
+
+            // Assert: taxi has not completed the route
+            assertEquals(A, runtime.taxi().getCurrentNode());
+
+            await()
+                    .during(Duration.ofMillis(500))
+                    .atMost(Duration.ofSeconds(2))
+                    .until(() -> !agentBelieves(taxi, completed));
+
+            // Act: arrive at B
+            runtime.clock().tick(firstTravelTime * 0.51);
+
+            // Assert: recursive plan initiates second movement
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> runtime.taxi()
+                            .getActiveMovement()
+                            .map(movement ->
+                                    movement.fromNodeId() == B
+                                            && movement.toNodeId() == C)
+                            .orElse(false));
+
+            Movement secondMovement = runtime.taxi()
+                    .getActiveMovement()
+                    .orElseThrow();
+
+            double secondTravelTime =
+                    secondMovement.totalDistance() / TAXI_SPEED;
+
+            // Assert: route remains incomplete
+            assertEquals(B, runtime.taxi().getCurrentNode());
+
+            await()
+                    .during(Duration.ofMillis(500))
+                    .atMost(Duration.ofSeconds(2))
+                    .until(() -> !agentBelieves(taxi, completed));
+
+            // Act: arrive at C
+            runtime.clock().tick(secondTravelTime * 1.01);
+
+            // Assert: route completed
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> agentBelieves(taxi, completed));
+
+            assertEquals(C, runtime.taxi().getCurrentNode());
+            assertFalse(runtime.taxi().isMoving());
+        }
+    }
+
+    @Test
+    void shouldCompleteEmptyRouteWithoutMoving()
+            throws Exception {
+
+        // Arrange
+        try (SimulationRuntime runtime =
+                     new SimulationBootstrap().initialize(
+                             "/filtered_map.osm",
+                             A,
+                             TAXI_SPEED,
+                             50
+                     );
+
+             JasonTestRunner runner =
+                     new JasonTestRunner(
+                             new GeographicalTaxiEnvironment(runtime)
+                     )) {
+
+            int result = runner.init(new String[]{
+                    "src/test/resources/geographical_navigation_test.mas2j",
+                    "--no-net"
+            });
+
+            assertEquals(0, result);
+
+            runner.create();
+
+            LocalAgArch taxi = runner.getAg("taxi");
+
+            assertNotNull(taxi);
+
+            taxi.getTS().getAg().getPL().add(
+                    ASSyntax.parsePlan(
+                            "+!test_follow_route(Route) <- "
+                                    + "!follow_route(Route); "
+                                    + "+route_completed."
+                    )
+            );
+
+            runner.start();
+
+            Literal initialPosition = ASSyntax.createLiteral(
+                    "position",
+                    ASSyntax.createNumber(A)
+            );
+
+            Literal completed =
+                    ASSyntax.createLiteral("route_completed");
+
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> agentBelieves(
+                            taxi, initialPosition
+                    ));
+
+            // Act
+            Literal goal = ASSyntax.parseLiteral(
+                    "test_follow_route([])"
+            );
+
+            taxi.receiveMsg(
+                    new Message(
+                            "achieve",
+                            "test_runner",
+                            "taxi",
+                            goal
+                    )
+            );
+
+            // Assert
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> agentBelieves(taxi, completed));
+
+            assertEquals(A, runtime.taxi().getCurrentNode());
+            assertFalse(runtime.taxi().isMoving());
+        }
+    }
+
+    @Test
+    void shouldCompleteSingleNodeRouteAfterArrival()
+            throws Exception {
+
+        // Arrange
+        try (SimulationRuntime runtime =
+                     new SimulationBootstrap().initialize(
+                             "/filtered_map.osm",
+                             A,
+                             TAXI_SPEED,
+                             50
+                     );
+
+             JasonTestRunner runner =
+                     new JasonTestRunner(
+                             new GeographicalTaxiEnvironment(runtime)
+                     )) {
+
+            int result = runner.init(new String[]{
+                    "src/test/resources/geographical_navigation_test.mas2j",
+                    "--no-net"
+            });
+
+            assertEquals(0, result);
+
+            runner.create();
+
+            LocalAgArch taxi = runner.getAg("taxi");
+
+            assertNotNull(taxi);
+
+            taxi.getTS().getAg().getPL().add(
+                    ASSyntax.parsePlan(
+                            "+!test_follow_route(Route) <- "
+                                    + "!follow_route(Route); "
+                                    + "+route_completed."
+                    )
+            );
+
+            runner.start();
+
+            Literal initialPosition = ASSyntax.createLiteral(
+                    "position",
+                    ASSyntax.createNumber(A)
+            );
+
+            Literal completed =
+                    ASSyntax.createLiteral("route_completed");
+
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> agentBelieves(
+                            taxi, initialPosition
+                    ));
+
+            // Act
+            Literal goal = ASSyntax.parseLiteral(
+                    "test_follow_route([" + B + "])"
+            );
+
+            taxi.receiveMsg(
+                    new Message(
+                            "achieve",
+                            "test_runner",
+                            "taxi",
+                            goal
+                    )
+            );
+
+            // Assert: movement starts
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> runtime.taxi().isMoving());
+
+            Movement movement = runtime.taxi()
+                    .getActiveMovement()
+                    .orElseThrow();
+
+            assertEquals(A, movement.fromNodeId());
+            assertEquals(B, movement.toNodeId());
+
+            double travelTime =
+                    movement.totalDistance() / TAXI_SPEED;
+
+            // Verify that the route remains incomplete
+            // while the taxi is travelling
+            await()
+                    .during(Duration.ofMillis(500))
+                    .atMost(Duration.ofSeconds(2))
+                    .until(() -> !agentBelieves(taxi, completed));
+
+            // Act: complete movement
+            runtime.clock().tick(travelTime * 1.01);
+
+            // Assert
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> agentBelieves(taxi, completed));
+
+            assertEquals(B, runtime.taxi().getCurrentNode());
+            assertFalse(runtime.taxi().isMoving());
+        }
+    }
 
     private boolean agentBelieves(
             LocalAgArch agent,
