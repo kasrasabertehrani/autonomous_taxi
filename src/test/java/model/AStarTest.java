@@ -8,6 +8,8 @@ import model.city.Node;
 import model.city.RoadNetwork;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.List;
 import java.util.Map;
@@ -171,8 +173,16 @@ class AStarTest {
                 path
         );
     }
-    @Test
-    void shouldRejectUnknownStartNode() {
+    @ParameterizedTest
+    @CsvSource({
+            "999, 1",
+            "1, 999",
+            "999, 998"
+    })
+    void shouldRejectPathWhenEitherNodeIsUnknown(
+            long start,
+            long destination
+    ) {
 
         // Arrange
         Node a = new Node(1L, 44.500, 11.300);
@@ -186,26 +196,7 @@ class AStarTest {
         // Act & Assert
         assertThrows(
                 IllegalArgumentException.class,
-                () -> aStar.findPath( 999L, a.id())
-        );
-    }
-
-    @Test
-    void shouldRejectUnknownDestinationNode() {
-
-        // Arrange
-        Node a = new Node(1L, 44.500, 11.300);
-
-        RoadNetwork network = new RoadNetwork(
-                Map.of(a.id(), a)
-        );
-
-        AStar aStar = new AStar(network);
-
-        // Act & Assert
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> aStar.findPath( a.id(), 999L)
+                () -> aStar.findPath(start, destination)
         );
     }
 

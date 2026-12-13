@@ -1,6 +1,9 @@
 package model.request;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -14,30 +17,18 @@ class RequestIdTest {
         assertEquals("request-1", requestId.id());
     }
 
-    @Test
-    void shouldRejectNullId() {
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {
+            "invalid-id",
+            "123",
+            " "
+    })
+    void shouldRejectInvalidRequestId(String id) {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> new RequestId(null)
-        );
-    }
-
-    @Test
-    void shouldRejectEmptyId() {
-
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new RequestId("")
-        );
-    }
-
-    @Test
-    void shouldRejectIdWithInvalidPrefix() {
-
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new RequestId("invalid-id")
+                () -> new RequestId(id)
         );
     }
 }
