@@ -3,6 +3,8 @@ package model;
 import model.city.Node;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import view.MapProjection;
 
 import java.awt.geom.Point2D;
@@ -42,57 +44,32 @@ class MapProjectionTest {
         );
     }
 
-    @Test
-    void shouldProjectNodesWithCorrectOrientation() {
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+            "Square viewport, 200, 200, 20, 20, 20, 180, 180",
+            "Wide viewport, 800, 400, 20, 220, 20, 580, 380",
+            "Tall viewport, 400, 800, 20, 20, 220, 380, 580",
+            "Larger viewport, 1000, 800, 30, 130, 30, 870, 770"
+    })
+    void shouldProjectMapWithCorrectOrientationAndAspectRatio(
+            String scenario,
+            int width,
+            int height,
+            int padding,
+            double left,
+            double top,
+            double right,
+            double bottom
+    ) {
 
-        // Arrange
         MapProjection projection =
-                new MapProjection(nodes, 200, 200, 20);
+                new MapProjection(nodes, width, height, padding);
 
-        // Act & Assert
-        assertPoint(20, 20, projection.project(northWest));
-        assertPoint(180, 20, projection.project(northEast));
-
-        assertPoint(20, 180, projection.project(southWest));
-        assertPoint(180, 180, projection.project(southEast));
-    }
-
-    @Test
-    void shouldProjectMapCenterToViewportCenter() {
-
-        // Arrange
-        MapProjection projection =
-                new MapProjection(nodes, 1000, 800, 30);
-
-        // Act
-        Point2D point = projection.project(center);
-
-        // Assert
-        assertPoint(500, 400, point);
-    }
-
-    @Test
-    void shouldPreserveAspectRatioInWideViewport() {
-
-        // Arrange
-        MapProjection projection =
-                new MapProjection(nodes, 800, 400, 20);
-
-        // Act & Assert
-        assertPoint(220, 20, projection.project(northWest));
-        assertPoint(580, 380, projection.project(southEast));
-    }
-
-    @Test
-    void shouldPreserveAspectRatioInTallViewport() {
-
-        // Arrange
-        MapProjection projection =
-                new MapProjection(nodes, 400, 800, 20);
-
-        // Act & Assert
-        assertPoint(20, 220, projection.project(northWest));
-        assertPoint(380, 580, projection.project(southEast));
+        assertPoint(left, top, projection.project(northWest));
+        assertPoint(right, top, projection.project(northEast));
+        assertPoint(left, bottom, projection.project(southWest));
+        assertPoint(right, bottom, projection.project(southEast));
+        assertPoint(width / 2.0, height / 2.0, projection.project(center));
     }
 
     @Test
@@ -205,26 +182,21 @@ class MapProjectionTest {
         );
     }
 
-    @Test
-    void shouldRejectInvalidViewportDimensions() {
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+            "Zero width, 0, 200, 20",
+            "Zero height, 200, 0, 20",
+            "Negative width, -1, 200, 20",
+            "Negative height, 200, -1, 20",
+            "Negative padding, 200, 200, -1"
+    })
+    void shouldRejectInvalidViewportConfiguration(
+            String scenario, int width, int height, int padding
+    ) {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> new MapProjection(nodes, 0, 200, 20)
-        );
-
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new MapProjection(nodes, 200, 0, 20)
-        );
-    }
-
-    @Test
-    void shouldRejectNegativePadding() {
-
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new MapProjection(nodes, 200, 200, -1)
+                () -> new MapProjection(nodes, width, height, padding)
         );
     }
 

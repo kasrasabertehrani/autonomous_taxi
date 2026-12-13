@@ -7,6 +7,8 @@ import model.taxi.Taxi;
 import model.taxi.TaxiPositionSnapshot;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import view.MapProjection;
 import view.TaxiPositionProjection;
 
@@ -66,67 +68,34 @@ class TaxiPositionProjectionTest {
         assertPoint(20, 180, position);
     }
 
-    @Test
-    void shouldProjectTaxiAtStartOfMovement() {
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+            "Start of movement, 101, 102, 50, 0, 20, 180",
+            "Partial forward movement, 101, 102, 50, 20, 84, 116",
+            "Partial reverse movement, 102, 101, 40, 10, 140, 60",
+            "Completed movement snapshot, 101, 102, 50, 50, 180, 20"
+    })
+    void shouldInterpolateTaxiPositionDuringMovement(
+            String scenario,
+            long from,
+            long to,
+            double totalDistance,
+            double distanceTravelled,
+            double expectedX,
+            double expectedY
+    ) {
 
-        // Arrange
-        Movement movement =
-                new Movement(A, B, 50.0, 0.0);
+        Movement movement = new Movement(
+                from, to, totalDistance, distanceTravelled
+        );
 
-        TaxiPositionSnapshot snapshot =
-                new TaxiPositionSnapshot(
-                        A,
-                        Optional.of(movement)
-                );
+        TaxiPositionSnapshot snapshot = new TaxiPositionSnapshot(
+                from, Optional.of(movement)
+        );
 
-        // Act
-        Point2D position =
-                taxiProjection.project(snapshot, mapProjection);
+        Point2D position = taxiProjection.project(snapshot, mapProjection);
 
-        // Assert
-        assertPoint(20, 180, position);
-    }
-
-    @Test
-    void shouldInterpolateTaxiPositionDuringMovement() {
-
-        // Arrange
-        Movement movement =
-                new Movement(A, B, 50.0, 20.0);
-
-        TaxiPositionSnapshot snapshot =
-                new TaxiPositionSnapshot(
-                        A,
-                        Optional.of(movement)
-                );
-
-        // Act
-        Point2D position =
-                taxiProjection.project(snapshot, mapProjection);
-
-        // Assert
-        assertPoint(84, 116, position);
-    }
-
-    @Test
-    void shouldProjectTaxiMovingInOppositeDirection() {
-
-        // Arrange
-        Movement movement =
-                new Movement(B, A, 40.0, 10.0);
-
-        TaxiPositionSnapshot snapshot =
-                new TaxiPositionSnapshot(
-                        B,
-                        Optional.of(movement)
-                );
-
-        // Act
-        Point2D position =
-                taxiProjection.project(snapshot, mapProjection);
-
-        // Assert
-        assertPoint(140, 60, position);
+        assertPoint(expectedX, expectedY, position);
     }
 
     @Test
@@ -135,11 +104,11 @@ class TaxiPositionProjectionTest {
         // Arrange
         Taxi taxi = new Taxi(A, 10.0);
 
-        taxi.startMovement(
+        assertTrue(taxi.startMovement(
                 new Movement(A, B, 50.0, 0.0)
-        );
+        ));
 
-        taxi.advanceMovement(5.0);
+        assertTrue(taxi.advanceMovement(5.0));
 
         // Act
         Point2D position = taxiProjection.project(
@@ -179,6 +148,7 @@ class TaxiPositionProjectionTest {
         );
 
         // Assert
+        assertPoint(84, 116, taxiProjection.project(snapshot, mapProjection));
         assertPoint(364, 236, position);
     }
 
@@ -199,6 +169,25 @@ class TaxiPositionProjectionTest {
                         snapshot,
                         mapProjection
                 )
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+            "Unknown origin, 999, 102",
+            "Unknown destination, 101, 999"
+    })
+    void shouldRejectMovementWithUnknownEndpoint(
+            String scenario, long from, long to
+    ) {
+
+        TaxiPositionSnapshot snapshot = new TaxiPositionSnapshot(
+                from, Optional.of(new Movement(from, to, 50.0, 20.0))
+        );
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> taxiProjection.project(snapshot, mapProjection)
         );
     }
 
