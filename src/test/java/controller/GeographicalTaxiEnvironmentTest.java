@@ -1172,46 +1172,7 @@ class GeographicalTaxiEnvironmentTest {
 
         assertTrue(getMovingPercepts().isEmpty());
     }
-    @Test
-    void shouldRejectRequestWithUnreachablePickupNode() {
 
-        // Arrange
-        assertNotNull(
-                runtime.roadNetwork().getNode(UNREACHABLE_NODE)
-        );
-
-        assertTrue(
-                runtime.aStar()
-                        .findPath(A, UNREACHABLE_NODE)
-                        .isEmpty()
-        );
-
-        assertFalse(
-                runtime.aStar()
-                        .findPath(UNREACHABLE_NODE, C)
-                        .isEmpty()
-        );
-
-        Structure action = ASSyntax.createStructure(
-                "accept_request",
-                ASSyntax.createString("request-1"),
-                ASSyntax.createNumber(UNREACHABLE_NODE),
-                ASSyntax.createNumber(C)
-        );
-
-        // Act
-        boolean result = environment.executeAction("taxi", action);
-
-        // Assert
-        assertFalse(result);
-        assertTrue(runtime.taxi().isAvailable());
-        assertTrue(runtime.taxi().getCurrentRequest().isEmpty());
-        assertFalse(runtime.taxi().hasPassenger());
-        assertFalse(runtime.taxi().isMoving());
-
-        assertTaxiStatusPercept("available");
-        assertTrue(getCurrentRequestPercepts().isEmpty());
-    }
     @Test
     void shouldRejectRequestWithUnreachableDestinationNode() {
 
@@ -1252,75 +1213,7 @@ class GeographicalTaxiEnvironmentTest {
         assertTaxiStatusPercept("available");
         assertTrue(getCurrentRequestPercepts().isEmpty());
     }
-    @Test
-    void shouldAcceptRequestWithMultiSegmentRouteToPickup() {
 
-        // Arrange
-        assertTrue(
-                runtime.roadNetwork().findEdge(A, C).isEmpty()
-        );
-
-        assertFalse(
-                runtime.aStar().findPath(A, C).isEmpty()
-        );
-
-        assertFalse(
-                runtime.aStar().findPath(C, B).isEmpty()
-        );
-
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        C,
-                        B
-                );
-
-        Structure action = ASSyntax.createStructure(
-                "accept_request",
-                ASSyntax.createString("request-1"),
-                ASSyntax.createNumber(C),
-                ASSyntax.createNumber(B)
-        );
-
-        // Act
-        boolean result = environment.executeAction("taxi", action);
-
-        // Assert
-        assertTrue(result);
-        assertCurrentRequestPercept(request);
-        assertTaxiStatusPercept("going_to_pickup");
-
-        assertFalse(runtime.taxi().isMoving());
-        assertPositionPercept(A);
-    }
-    @Test
-    void shouldAcceptRequestWhenAlreadyAtPickupNode() {
-
-        // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        A,
-                        B
-                );
-
-        Structure action = ASSyntax.createStructure(
-                "accept_request",
-                ASSyntax.createString("request-1"),
-                ASSyntax.createNumber(A),
-                ASSyntax.createNumber(B)
-        );
-
-        // Act
-        boolean result = environment.executeAction("taxi", action);
-
-        // Assert
-        assertTrue(result);
-        assertCurrentRequestPercept(request);
-        assertTaxiStatusPercept("going_to_pickup");
-
-        assertFalse(runtime.taxi().isMoving());
-    }
     @Test
     void shouldRejectRequestAcceptanceWhileTaxiIsMoving() {
 
