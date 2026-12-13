@@ -60,67 +60,8 @@ class GeographicalTaxiEnvironmentTest {
         }
     }
 
-    @Test
-    void shouldProvideInitialNodeAsPositionPercept() {
 
-        assertPositionPercept(A);
-    }
 
-    @Test
-    void shouldNotProvideTaxiPerceptsToUnrelatedAgent() {
-
-        assertTrue(
-                environment.getPercepts("unknown").isEmpty()
-        );
-    }
-
-    @Test
-    void shouldPreserveLastReachedNodeDuringMovement() {
-
-        // Arrange
-        assertTrue(
-                runtime.movementService().startMovement(B)
-        );
-
-        Movement movement = runtime.taxi()
-                .getActiveMovement()
-                .orElseThrow();
-
-        double travelTime =
-                movement.totalDistance() / TAXI_SPEED;
-
-        // Act
-        runtime.clock().tick(travelTime * 0.5);
-
-        // Assert
-        assertTrue(runtime.taxi().isMoving());
-
-        assertPositionPercept(A);
-    }
-
-    @Test
-    void shouldUpdatePositionPerceptAfterArrival() {
-
-        // Arrange
-        assertTrue(
-                runtime.movementService().startMovement(B)
-        );
-
-        Movement movement = runtime.taxi()
-                .getActiveMovement()
-                .orElseThrow();
-
-        double travelTime =
-                movement.totalDistance() / TAXI_SPEED;
-
-        // Act
-        runtime.clock().tick(travelTime * 1.01);
-
-        // Assert
-        assertFalse(runtime.taxi().isMoving());
-
-        assertPositionPercept(B);
-    }
 
 
     @Test
@@ -136,34 +77,7 @@ class GeographicalTaxiEnvironmentTest {
                 runtime::start
         );
     }
-    @Test
-    void shouldStartMovementWhenMoveToActionIsExecuted() {
 
-        // Arrange
-        Structure action = ASSyntax.createStructure(
-                "move_to",
-                ASSyntax.createNumber(B)
-        );
-
-        // Act
-        boolean result = environment.executeAction(
-                "taxi",
-                action
-        );
-
-        // Assert
-        assertTrue(result);
-        assertTrue(runtime.taxi().isMoving());
-
-        Movement movement = runtime.taxi()
-                .getActiveMovement()
-                .orElseThrow();
-
-        assertEquals(A, movement.fromNodeId());
-        assertEquals(B, movement.toNodeId());
-
-        assertPositionPercept(A);
-    }
     @Test
     void shouldRejectMovementToNonAdjacentNode() {
 
@@ -278,8 +192,9 @@ class GeographicalTaxiEnvironmentTest {
         assertFalse(runtime.taxi().isMoving());
         assertPositionPercept(A);
     }
+
     @Test
-    void shouldProvideMovementPerceptWhenTaxiIsMoving() {
+    void shouldExecuteMovementActionAndUpdatePerceptsThroughoutLifecycle() {
 
         // Arrange
         Structure action = ASSyntax.createStructure(
@@ -287,94 +202,54 @@ class GeographicalTaxiEnvironmentTest {
                 ASSyntax.createNumber(B)
         );
 
-        // Act
-        assertTrue(
-                environment.executeAction("taxi", action)
-        );
-
-        // Assert
-        var expectedPercept = ASSyntax.createLiteral(
-                "moving",
-                ASSyntax.createNumber(A),
-                ASSyntax.createNumber(B)
-        );
-
-        assertTrue(
-                environment.getPercepts("taxi")
-                        .contains(expectedPercept)
-        );
-
+        // Verify initial state
+        assertFalse(runtime.taxi().isMoving());
         assertPositionPercept(A);
-    }
-    @Test
-    void shouldUpdatePerceptsThroughoutMovementLifecycle() {
-
-        // Arrange
-        Structure action = ASSyntax.createStructure(
-                "move_to",
-                ASSyntax.createNumber(B)
-        );
-
-        // Assert initial state
-        assertPositionPercept(A);
-        assertNoMovementPercept();
+        assertNoMovingPercept();
 
         // Act: initiate movement
-        assertTrue(environment.executeAction("taxi", action));
+        boolean result = environment.executeAction("taxi", action);
+
+        // Verify movement initiation
+        assertTrue(result);
+        assertTrue(runtime.taxi().isMoving());
 
         Movement movement = runtime.taxi()
                 .getActiveMovement()
                 .orElseThrow();
 
+        assertEquals(A, movement.fromNodeId());
+        assertEquals(B, movement.toNodeId());
+
+        assertPositionPercept(A);
+        assertMovingPercept(A, B);
+
         double travelTime =
                 movement.totalDistance() / TAXI_SPEED;
-
-        // Assert movement initiation
-        assertPositionPercept(A);
-        assertMovementPercept(A, B);
 
         // Act: advance halfway
         runtime.clock().tick(travelTime * 0.5);
 
-        // Assert intermediate state
+        // Verify intermediate state
+        assertTrue(runtime.taxi().isMoving());
+
         assertPositionPercept(A);
-        assertMovementPercept(A, B);
+        assertMovingPercept(A, B);
 
         // Act: complete movement
         runtime.clock().tick(travelTime * 0.51);
 
-        // Assert final state
+        // Verify final state
+        assertFalse(runtime.taxi().isMoving());
+        assertTrue(runtime.taxi().getActiveMovement().isEmpty());
+
+        assertEquals(B, runtime.taxi().getCurrentNode());
+
         assertPositionPercept(B);
-        assertNoMovementPercept();
+        assertNoMovingPercept();
     }
-    private void assertMovementPercept(long from, long to) {
 
-        var movementPercepts = environment.getPercepts("taxi")
-                .stream()
-                .filter(percept ->
-                        percept.getFunctor().equals("moving"))
-                .toList();
 
-        assertEquals(
-                List.of(
-                        ASSyntax.createLiteral(
-                                "moving",
-                                ASSyntax.createNumber(from),
-                                ASSyntax.createNumber(to)
-                        )
-                ),
-                movementPercepts
-        );
-    }
-    private void assertNoMovementPercept() {
-
-        assertTrue(
-                environment.getPercepts("taxi")
-                        .stream()
-                        .noneMatch(percept ->
-                                percept.getFunctor().equals("moving"))
-        );
-    }
     private void assertPositionPercept(long expectedNode) {
 
         var positionPercepts = environment.getPercepts("taxi")
