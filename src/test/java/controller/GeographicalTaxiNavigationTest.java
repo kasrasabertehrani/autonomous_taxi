@@ -12,6 +12,8 @@ import jason.infra.local.LocalAgArch;
 import model.taxi.Movement;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.Duration;
 
@@ -824,6 +826,121 @@ class GeographicalTaxiNavigationTest {
                     .until(() -> agentBelieves(taxi, completed));
 
             assertEquals(C, runtime.taxi().getCurrentNode());
+            assertFalse(runtime.taxi().isMoving());
+        }
+    }
+    @ParameterizedTest
+    @CsvSource({
+            "9168219141, true",
+            "250762010, false",
+            "999, false"
+    })
+    void shouldHandleNavigationBoundaryCases(
+            long destination,
+            boolean expectedSuccess
+    ) throws Exception {
+
+        // Arrange
+        try (SimulationRuntime runtime =
+                     new SimulationBootstrap().initialize(
+                             "/filtered_map.osm",
+                             A,
+                             TAXI_SPEED,
+                             50
+                     );
+
+             JasonTestRunner runner =
+                     new JasonTestRunner(
+                             new GeographicalTaxiEnvironment(runtime)
+                     )) {
+
+            int result = runner.init(new String[]{
+                    "src/test/resources/geographical_navigation_test.mas2j",
+                    "--no-net"
+            });
+
+            assertEquals(0, result);
+
+            runner.create();
+
+            LocalAgArch taxi = runner.getAg("taxi");
+
+            assertNotNull(taxi);
+
+            // Successful navigation observer
+            taxi.getTS().getAg().getPL().add(
+                    ASSyntax.parsePlan(
+                            "+!test_navigation(Destination) <- "
+                                    + "!navigate_to(Destination); "
+                                    + "+navigation_completed(Destination)."
+                    )
+            );
+
+            // Failed navigation observer
+            taxi.getTS().getAg().getPL().add(
+                    ASSyntax.parsePlan(
+                            "-!test_navigation(Destination) <- "
+                                    + "+navigation_failed(Destination)."
+                    )
+            );
+
+            runner.start();
+
+            Literal initialPosition = ASSyntax.createLiteral(
+                    "position",
+                    ASSyntax.createNumber(A)
+            );
+
+            Literal completed = ASSyntax.createLiteral(
+                    "navigation_completed",
+                    ASSyntax.createNumber(destination)
+            );
+
+            Literal failed = ASSyntax.createLiteral(
+                    "navigation_failed",
+                    ASSyntax.createNumber(destination)
+            );
+
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> agentBelieves(
+                            taxi, initialPosition
+                    ));
+
+            // Act
+            Literal goal = ASSyntax.createLiteral(
+                    "test_navigation",
+                    ASSyntax.createNumber(destination)
+            );
+
+            taxi.receiveMsg(
+                    new Message(
+                            "achieve",
+                            "test_runner",
+                            "taxi",
+                            goal
+                    )
+            );
+
+            // Assert: wait for a definitive outcome
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() ->
+                            agentBelieves(taxi, completed)
+                                    || agentBelieves(taxi, failed)
+                    );
+
+            assertEquals(
+                    expectedSuccess,
+                    agentBelieves(taxi, completed)
+            );
+
+            assertEquals(
+                    !expectedSuccess,
+                    agentBelieves(taxi, failed)
+            );
+
+            assertEquals(A, runtime.taxi().getCurrentNode());
             assertFalse(runtime.taxi().isMoving());
         }
     }

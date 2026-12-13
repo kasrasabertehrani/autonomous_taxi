@@ -11,7 +11,10 @@ import jason.asSyntax.Literal;
 
 import jason.asSyntax.Structure;
 import jason.environment.Environment;
+import model.request.GeographicalTransportationRequest;
 import model.taxi.TaxiPositionSnapshot;
+import model.taxi.TaxiSnapshot;
+import model.taxi.TaxiTransportationSnapshot;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -58,31 +61,25 @@ public class GeographicalTaxiEnvironment extends Environment {
     }
 
     @Override
-    public Collection<Literal> getPercepts(String agName) {
+    public List<Literal> getPercepts(String agName) {
 
         if (!"taxi".equals(agName)) {
             return List.of();
         }
 
-        TaxiPositionSnapshot snapshot = runtime.taxi()
-                .getPositionSnapshot();
+        TaxiSnapshot snapshot = runtime.taxi().getSnapshot();
 
         List<Literal> percepts = new ArrayList<>();
 
-        percepts.add(
-                ASSyntax.createLiteral(
-                        "position",
-                        ASSyntax.createNumber(snapshot.currentNodeId())
+        percepts.addAll(
+                PositionPerceptTranslator.toPercepts(
+                        snapshot.position()
                 )
         );
 
-        snapshot.activeMovement().ifPresent(movement ->
-                percepts.add(
-                        ASSyntax.createLiteral(
-                                "moving",
-                                ASSyntax.createNumber(movement.fromNodeId()),
-                                ASSyntax.createNumber(movement.toNodeId())
-                        )
+        percepts.addAll(
+                TransportationPerceptTranslator.toPercepts(
+                        snapshot.transportation()
                 )
         );
 
@@ -115,6 +112,33 @@ public class GeographicalTaxiEnvironment extends Environment {
                 return false;
             }
         }
+
+        if (action.getFunctor().equals("accept_request")) {
+
+            try {
+
+                GeographicalTransportationRequest request =
+                        GeographicalAcceptRequestActionTranslator
+                                .toRequest(action);
+
+                return runtime.requestService().acceptRequest(request);
+
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+        }
+        if (action.getFunctor().equals("pickup")
+                && action.getArity() == 0) {
+
+            return runtime.taxi().pickup();
+        }
+
+        if (action.getFunctor().equals("dropoff")
+                && action.getArity() == 0) {
+
+            return runtime.taxi().dropOff();
+        }
+
 
         return false;
     }

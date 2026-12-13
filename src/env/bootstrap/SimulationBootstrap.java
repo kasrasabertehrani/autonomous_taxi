@@ -1,10 +1,8 @@
 package bootstrap;
 
-import application.MapLoader;
-import application.RoadNetworkBuilder;
-import application.SimulationClock;
-import application.TaxiMovementService;
+import application.*;
 
+import controller.JasonTaxiRequestDispatcher;
 import infrastructure.OsmMapDataSource;
 import infrastructure.SimulationScheduler;
 
@@ -64,6 +62,14 @@ public class SimulationBootstrap {
                         taxi
                 );
 
+        GeographicalTaxiRequestService requestService =
+                new GeographicalTaxiRequestService(
+                        roadNetwork,
+                        taxi,
+                        aStar,
+                        new JasonTaxiRequestDispatcher()
+                );
+
         // 6. Initialize the simulation clock
 
         SimulationClock clock =
@@ -86,6 +92,7 @@ public class SimulationBootstrap {
                 taxi,
                 aStar,
                 movementService,
+                requestService,
                 clock,
                 scheduler
         );

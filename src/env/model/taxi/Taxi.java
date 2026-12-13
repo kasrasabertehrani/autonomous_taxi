@@ -3,7 +3,9 @@ package model.taxi;
 
 
 import jason.environment.grid.Location;
+import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
+import model.request.TaxiRequest;
 import model.request.TransportationRequest;
 
 import java.util.Objects;
@@ -12,7 +14,7 @@ import java.util.Optional;
 public class Taxi {
 
     private long currentNodeId;
-    private TransportationRequest currentRequest;
+    private TaxiRequest currentRequest;
     private boolean passengerOnBoard;
     private RequestId lastCompletedRequestId;
     private Movement activeMovement;
@@ -106,7 +108,7 @@ public class Taxi {
     }
 
     public synchronized boolean acceptRequest(
-            TransportationRequest request
+            TaxiRequest request
     ) {
         Objects.requireNonNull(request);
 
@@ -121,11 +123,12 @@ public class Taxi {
 
     public synchronized boolean pickup(Location currentLocation) {
 
-        if (currentRequest == null || passengerOnBoard) {
+        if (!(currentRequest instanceof TransportationRequest request)
+                || passengerOnBoard) {
             return false;
         }
 
-        if (!currentRequest.pickup().equals(currentLocation)) {
+        if (!request.pickup().equals(currentLocation)) {
             return false;
         }
 
@@ -136,15 +139,16 @@ public class Taxi {
 
     public synchronized boolean dropOff(Location currentLocation) {
 
-        if (currentRequest == null || !passengerOnBoard) {
+        if (!(currentRequest instanceof TransportationRequest request)
+                || !passengerOnBoard) {
             return false;
         }
 
-        if (!currentRequest.destination().equals(currentLocation)) {
+        if (!request.destination().equals(currentLocation)) {
             return false;
         }
 
-        lastCompletedRequestId = currentRequest.requestId();
+        lastCompletedRequestId = request.requestId();
 
         passengerOnBoard = false;
         currentRequest = null;
@@ -181,6 +185,69 @@ public class Taxi {
 
         return true;
     }
+    public synchronized boolean pickup() {
+
+        if (!(currentRequest instanceof GeographicalTransportationRequest request)
+                || passengerOnBoard
+                || isMoving()) {
+            return false;
+        }
+
+        if (currentNodeId != request.pickupNodeId()) {
+            return false;
+        }
+
+        passengerOnBoard = true;
+
+        return true;
+    }
+    public synchronized boolean dropOff() {
+
+        if (!(currentRequest instanceof GeographicalTransportationRequest request)
+                || !passengerOnBoard
+                || isMoving()) {
+            return false;
+        }
+
+        if (currentNodeId != request.destinationNodeId()) {
+            return false;
+        }
+
+        lastCompletedRequestId = request.requestId();
+
+        passengerOnBoard = false;
+        currentRequest = null;
+
+        return true;
+    }
+    public synchronized TaxiStatus getStatus() {
+
+        if (passengerOnBoard) {
+            return TaxiStatus.TRANSPORTING;
+        }
+
+        if (currentRequest != null) {
+            return TaxiStatus.GOING_TO_PICKUP;
+        }
+
+        return TaxiStatus.AVAILABLE;
+    }
+    public synchronized TaxiTransportationSnapshot
+    getTransportationSnapshot() {
+
+        return new TaxiTransportationSnapshot(
+                getStatus(),
+                Optional.ofNullable(currentRequest)
+        );
+    }
+    public synchronized TaxiSnapshot getSnapshot() {
+
+        return new TaxiSnapshot(
+                getPositionSnapshot(),
+                getTransportationSnapshot()
+        );
+    }
+
 
     public synchronized boolean isMoving() {
         return activeMovement != null;
@@ -197,7 +264,7 @@ public class Taxi {
         return passengerOnBoard;
     }
 
-    public synchronized Optional<TransportationRequest> getCurrentRequest() {
+    public synchronized Optional<TaxiRequest> getCurrentRequest() {
         return Optional.ofNullable(currentRequest);
     }
 

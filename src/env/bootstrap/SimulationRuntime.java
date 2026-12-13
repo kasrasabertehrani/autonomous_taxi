@@ -1,5 +1,6 @@
 package bootstrap;
 
+import application.GeographicalTaxiRequestService;
 import application.SimulationClock;
 import application.TaxiMovementService;
 import infrastructure.SimulationScheduler;
@@ -21,6 +22,7 @@ public final class SimulationRuntime implements AutoCloseable {
     private final TaxiMovementService movementService;
     private final SimulationClock clock;
     private final SimulationScheduler scheduler;
+    private final GeographicalTaxiRequestService requestService;
 
     private SimulationWindow window;
 
@@ -32,6 +34,7 @@ public final class SimulationRuntime implements AutoCloseable {
             Taxi taxi,
             AStar aStar,
             TaxiMovementService movementService,
+            GeographicalTaxiRequestService requestService,
             SimulationClock clock,
             SimulationScheduler scheduler
     ) {
@@ -41,6 +44,7 @@ public final class SimulationRuntime implements AutoCloseable {
         this.movementService = movementService;
         this.clock = clock;
         this.aStar = aStar;
+        this.requestService = requestService;
         this.scheduler = scheduler;
     }
 
@@ -58,6 +62,10 @@ public final class SimulationRuntime implements AutoCloseable {
 
     public TaxiMovementService movementService() {
         return movementService;
+    }
+
+    public GeographicalTaxiRequestService requestService() {
+        return requestService;
     }
 
     public SimulationClock clock() {
