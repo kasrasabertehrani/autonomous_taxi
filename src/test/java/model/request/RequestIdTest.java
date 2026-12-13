@@ -2,36 +2,42 @@ package model.request;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
-public class RequestIdTest {
+class RequestIdTest {
+
     @Test
-    void shouldThrowException_whenCustomerIdIsNegative() {
+    void shouldCreateRequestIdWhenValid() {
 
-      assertThrows(IllegalArgumentException.class, () -> {
-          RequestId.generateId(-1);
-      });
+        RequestId requestId = new RequestId("request-1");
+
+        assertEquals("request-1", requestId.id());
     }
 
     @Test
-    void shouldThrowException_whenCustomerIdIsNull() {
-        assertThrows(IllegalArgumentException.class, () -> {
-            new RequestId(null);
-        });
+    void shouldRejectNullId() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new RequestId(null)
+        );
     }
 
     @Test
-    void shouldThrowException_whenCustomerIdIsEmpty() {
-        assertThrows(IllegalArgumentException.class, () -> {
-            new RequestId("");
-        });
+    void shouldRejectEmptyId() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new RequestId("")
+        );
     }
 
     @Test
-    void shouldThrowException_whenCustomerIdDoesNotStartWithCustomer() {
-        assertThrows(IllegalArgumentException.class, () -> {
-            new RequestId("invalid-id");
-        });
+    void shouldRejectIdWithInvalidPrefix() {
 
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new RequestId("invalid-id")
+        );
     }
 }
