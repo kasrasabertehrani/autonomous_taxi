@@ -82,48 +82,24 @@ sourceSets {
     }
 }
 
-task run (type: JavaExec, dependsOn: 'classes') {
-    group = 'Jason'
-    description 'runs the application'
-    mainClass = 'jason.infra.local.RunLocalMAS'
-    args = ['autonomous_taxi.mas2j']
-	// options:
-	//     args = ['autonomous_taxi.mas2j', '--debug', '--no-net', '--empty-mas']
-	//     args = ['autonomous_taxi.mas2j', '--log-conf', 'l.p'] // to use file l.p to configure logging
-    classpath sourceSets.main.runtimeClasspath
-}
-
-task runJade (type: JavaExec, dependsOn: 'classes') {
-    group = 'Jason'
-    description 'runs the application with Jade infrastructure'
-    mainClass = 'jason.infra.jade.RunJadeMAS'
-    args = [ 'autonomous_taxi.mas2j', '-gui' ]
-    // options:
-    //     args = ['autonomous_taxi.mas2j', '-gui', '-sniffer' ]
-    // and all usual JADE options for jade.Boot
-    classpath sourceSets.main.runtimeClasspath
-}
-
-task runGeographical(type: JavaExec, dependsOn: 'classes') {
+task run(type: JavaExec, dependsOn: 'classes') {
 
     group = 'Jason'
-
-    description = 'Runs the geographical taxi simulation'
+    description = 'Runs the autonomous taxi simulation'
 
     mainClass = 'jason.infra.local.RunLocalMAS'
-
     args = ['geographical_taxi.mas2j']
 
     classpath = sourceSets.main.runtimeClasspath
 }
 
+tasks.register('runGeographical') {
+    dependsOn 'run'
+}
+
 shadowJar {
-    doFirst {
-        copy {
-            from 'autonomous_taxi.mas2j'
-            rename 'autonomous_taxi.mas2j','default.mas2j'
-            into project.projectDir.absolutePath + '/'
-        }
+    from('geographical_taxi.mas2j') {
+        rename 'geographical_taxi.mas2j', 'default.mas2j'
     }
     archiveFileName = "jason-${project.name}-all.jar" // the name must start with jacamo so that jacamo...jar is found in the classpath
     from (project.projectDir.absolutePath + '/src') {
@@ -141,9 +117,8 @@ shadowJar {
     from (project.buildDir.absolutePath + '/jcm') {
         include '**/*'
     }
-    from (project.projectDir.absolutePath + '/') {
+    from(project.projectDir.absolutePath + '/') {
         include '*.properties'
-        include 'default.mas2j'
     }
 
     manifest {
