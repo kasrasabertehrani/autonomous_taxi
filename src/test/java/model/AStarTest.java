@@ -45,11 +45,11 @@ class AStarTest {
         connect(network, b, e);
         connect(network, e, d);
 
-        AStar aStar = new AStar();
+        AStar aStar = new AStar(network);
 
         // Act
         List<Long> path = aStar.findPath(
-                network, a.id(), d.id()
+                a.id(), d.id()
         );
 
         // Assert
@@ -69,11 +69,11 @@ class AStarTest {
                 Map.of(a.id(), a)
         );
 
-        AStar aStar = new AStar();
+        AStar aStar = new AStar(network);
 
         // Act
         List<Long> path = aStar.findPath(
-                network, a.id(), a.id()
+                a.id(), a.id()
         );
 
         // Assert
@@ -97,11 +97,11 @@ class AStarTest {
 
         connect(network, a, b);
 
-        AStar aStar = new AStar();
+        AStar aStar = new AStar(network);
 
         // Act
         List<Long> path = aStar.findPath(
-                network, a.id(), c.id()
+                 a.id(), c.id()
         );
 
         // Assert
@@ -120,15 +120,15 @@ class AStarTest {
 
         connect(network, a, b);
 
-        AStar aStar = new AStar();
+        AStar aStar = new AStar(network);
 
         // Act
         List<Long> forwardPath = aStar.findPath(
-                network, a.id(), b.id()
+                 a.id(), b.id()
         );
 
         List<Long> reversePath = aStar.findPath(
-                network, b.id(), a.id()
+                b.id(), a.id()
         );
 
         // Assert
@@ -158,11 +158,11 @@ class AStarTest {
         connect(network, c, a);
         connect(network, b, d);
 
-        AStar aStar = new AStar();
+        AStar aStar = new AStar(network);
 
         // Act
         List<Long> path = aStar.findPath(
-                network, a.id(), d.id()
+                a.id(), d.id()
         );
 
         // Assert
@@ -181,12 +181,12 @@ class AStarTest {
                 Map.of(a.id(), a)
         );
 
-        AStar aStar = new AStar();
+        AStar aStar = new AStar(network);
 
         // Act & Assert
         assertThrows(
                 IllegalArgumentException.class,
-                () -> aStar.findPath(network, 999L, a.id())
+                () -> aStar.findPath( 999L, a.id())
         );
     }
 
@@ -200,12 +200,12 @@ class AStarTest {
                 Map.of(a.id(), a)
         );
 
-        AStar aStar = new AStar();
+        AStar aStar = new AStar(network);
 
         // Act & Assert
         assertThrows(
                 IllegalArgumentException.class,
-                () -> aStar.findPath(network, a.id(), 999L)
+                () -> aStar.findPath( a.id(), 999L)
         );
     }
 

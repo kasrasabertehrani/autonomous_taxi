@@ -3,6 +3,7 @@ package bootstrap;
 import application.SimulationClock;
 import application.TaxiMovementService;
 import infrastructure.SimulationScheduler;
+import model.city.AStar;
 import model.city.RoadNetwork;
 import model.taxi.Taxi;
 
@@ -16,6 +17,7 @@ public final class SimulationRuntime implements AutoCloseable {
 
     private final RoadNetwork roadNetwork;
     private final Taxi taxi;
+    private  final AStar aStar;
     private final TaxiMovementService movementService;
     private final SimulationClock clock;
     private final SimulationScheduler scheduler;
@@ -28,6 +30,7 @@ public final class SimulationRuntime implements AutoCloseable {
     SimulationRuntime(
             RoadNetwork roadNetwork,
             Taxi taxi,
+            AStar aStar,
             TaxiMovementService movementService,
             SimulationClock clock,
             SimulationScheduler scheduler
@@ -37,6 +40,7 @@ public final class SimulationRuntime implements AutoCloseable {
         this.taxi = taxi;
         this.movementService = movementService;
         this.clock = clock;
+        this.aStar = aStar;
         this.scheduler = scheduler;
     }
 
@@ -46,6 +50,10 @@ public final class SimulationRuntime implements AutoCloseable {
 
     public Taxi taxi() {
         return taxi;
+    }
+
+    public AStar aStar() {
+        return aStar;
     }
 
     public TaxiMovementService movementService() {

@@ -5,10 +5,10 @@ package controller;
 import bootstrap.SimulationBootstrap;
 import bootstrap.SimulationRuntime;
 
-import jason.NoValueException;
+
 import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
-import jason.asSyntax.NumberTerm;
+
 import jason.asSyntax.Structure;
 import jason.environment.Environment;
 import model.taxi.TaxiPositionSnapshot;
@@ -99,25 +99,19 @@ public class GeographicalTaxiEnvironment extends Environment {
             return false;
         }
 
-        if (action.getFunctor().equals("move_to") && action.getArity() == 1) {
-
-            if (!(action.getTerm(0) instanceof NumberTerm node)) {
-                return false;
-            }
+        if (action.getFunctor().equals("move_to")
+                && action.getArity() == 1) {
 
             try {
 
-                double value = node.solve();
+                long destination = NodeIdTranslator.toNodeId(
+                        action.getTerm(0)
+                );
 
-                if (!Double.isFinite(value) || value != Math.rint(value) || Math.abs(value) > 9_007_199_254_740_991L) {
-                    return false;
-                }
+                return runtime.movementService()
+                        .startMovement(destination);
 
-                long destinationNodeId = (long) value;
-
-                return runtime.movementService().startMovement(destinationNodeId);
-
-            } catch (NoValueException e) {
+            } catch (IllegalArgumentException e) {
                 return false;
             }
         }
@@ -138,5 +132,10 @@ public class GeographicalTaxiEnvironment extends Environment {
 
             super.stop();
         }
+    }
+
+
+    public List<Long> findPath(long start, long destination) {
+        return runtime.aStar().findPath(start, destination);
     }
 }

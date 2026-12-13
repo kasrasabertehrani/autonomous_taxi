@@ -8,6 +8,7 @@ import application.TaxiMovementService;
 import infrastructure.OsmMapDataSource;
 import infrastructure.SimulationScheduler;
 
+import model.city.AStar;
 import model.city.MapData;
 import model.city.RoadNetwork;
 import model.taxi.Taxi;
@@ -52,7 +53,10 @@ public class SimulationBootstrap {
                 taxiSpeed
         );
 
+        AStar aStar = new AStar(roadNetwork);
+
         // 5. Construct application services
+
 
         TaxiMovementService movementService =
                 new TaxiMovementService(
@@ -80,6 +84,7 @@ public class SimulationBootstrap {
         return new SimulationRuntime(
                 roadNetwork,
                 taxi,
+                aStar,
                 movementService,
                 clock,
                 scheduler

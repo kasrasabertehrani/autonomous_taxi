@@ -5,14 +5,19 @@ import java.util.*;
 
 public class AStar {
 
+    private final RoadNetwork roadNetwork;
+
+    public AStar(RoadNetwork roadNetwork) {
+        this.roadNetwork = roadNetwork;
+    }
+
     public List<Long> findPath(
-            RoadNetwork network,
             long start,
             long goal
     ) {
 
-        if (network.getNode(start) == null
-                || network.getNode(goal) == null) {
+        if (roadNetwork.getNode(start) == null
+                || roadNetwork.getNode(goal) == null) {
 
             throw new IllegalArgumentException(
                     "Unknown start or goal node"
@@ -34,7 +39,7 @@ public class AStar {
             long current = open.stream()
                     .min(Comparator.comparingDouble(node ->
                             g.get(node)
-                                    + heuristic(network, node, goal)
+                                    + heuristic(roadNetwork, node, goal)
                     ))
                     .orElseThrow();
 
@@ -44,7 +49,7 @@ public class AStar {
                 return reconstructPath(parent, goal);
             }
 
-            for (Edge edge : network.getNeighbours(current)) {
+            for (Edge edge : roadNetwork.getNeighbours(current)) {
 
                 long neighbour = edge.destination();
 

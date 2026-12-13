@@ -34,12 +34,12 @@ class AStarIntegrationTest {
         RoadNetwork network =
                 new RoadNetworkBuilder().build(mapData);
 
-        AStar aStar = new AStar();
+        AStar aStar = new AStar(network);
 
         assertTrue(network.findEdge(A, C).isEmpty());
 
         // Act
-        List<Long> path = aStar.findPath(network, A, C);
+        List<Long> path = aStar.findPath( A, C);
 
         // Assert
         assertEquals(List.of(A, B, C), path);

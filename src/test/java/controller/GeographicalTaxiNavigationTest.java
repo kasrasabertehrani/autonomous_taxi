@@ -286,6 +286,90 @@ class GeographicalTaxiNavigationTest {
         }
     }
 
+    @Test
+    void shouldCalculateRouteThroughInternalAction()
+            throws Exception {
+
+        // Arrange
+        try (SimulationRuntime runtime =
+                     new SimulationBootstrap().initialize(
+                             "/filtered_map.osm",
+                             A,
+                             TAXI_SPEED,
+                             50
+                     );
+
+             JasonTestRunner runner =
+                     new JasonTestRunner(
+                             new GeographicalTaxiEnvironment(runtime)
+                     )) {
+
+            int result = runner.init(new String[]{
+                    "src/test/resources/geographical_navigation_test.mas2j",
+                    "--no-net"
+            });
+
+            assertEquals(0, result);
+
+            runner.create();
+
+            LocalAgArch taxi = runner.getAg("taxi");
+
+            assertNotNull(taxi);
+
+            taxi.getTS().getAg().getPL().add(
+                    ASSyntax.parsePlan(
+                            "+!test_find_path(Start, Destination) <- "
+                                    + "navigation.find_path(Start, Destination, Route); "
+                                    + "+calculated_route(Route)."
+                    )
+            );
+
+            runner.start();
+
+            Literal initialPosition = ASSyntax.createLiteral(
+                    "position",
+                    ASSyntax.createNumber(A)
+            );
+
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> agentBelieves(
+                            taxi, initialPosition
+                    ));
+
+            Literal goal = ASSyntax.createLiteral(
+                    "test_find_path",
+                    ASSyntax.createNumber(A),
+                    ASSyntax.createNumber(C)
+            );
+
+            Literal expectedRoute = ASSyntax.parseLiteral(
+                    "calculated_route([" + A + "," + B + "," + C + "])"
+            );
+
+            // Act
+            taxi.receiveMsg(
+                    new Message(
+                            "achieve",
+                            "test_runner",
+                            "taxi",
+                            goal
+                    )
+            );
+
+            // Assert
+            await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> agentBelieves(
+                            taxi, expectedRoute
+                    ));
+
+            assertEquals(A, runtime.taxi().getCurrentNode());
+            assertFalse(runtime.taxi().isMoving());
+        }
+    }
+
     private boolean agentBelieves(
             LocalAgArch agent,
             Literal belief
