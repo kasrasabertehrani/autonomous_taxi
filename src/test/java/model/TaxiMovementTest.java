@@ -91,67 +91,6 @@ class TaxiMovementTest {
         );
     }
     @Test
-    void shouldAdvanceMovementBasedOnSpeedAndElapsedTime() {
-
-        // Arrange
-        Taxi taxi = new Taxi(A, 10.0);
-
-        taxi.startMovement(
-                new Movement(A, B, 50.0, 0.0)
-        );
-
-        // Act
-        taxi.advanceMovement(2.0);
-
-        // Assert
-        Movement movement = taxi.getActiveMovement()
-                .orElseThrow();
-
-        assertEquals(20.0, movement.distanceTravelled());
-        assertEquals(A, taxi.getCurrentNode());
-        assertTrue(taxi.isMoving());
-    }
-    @Test
-    void shouldAccumulateProgressAcrossMultipleUpdates() {
-
-        // Arrange
-        Taxi taxi = new Taxi(A, 10.0);
-
-        taxi.startMovement(
-                new Movement(A, B, 50.0, 0.0)
-        );
-
-        // Act
-        taxi.advanceMovement(1.0);
-        taxi.advanceMovement(2.0);
-
-        // Assert
-        Movement movement = taxi.getActiveMovement()
-                .orElseThrow();
-
-        assertEquals(30.0, movement.distanceTravelled());
-        assertEquals(A, taxi.getCurrentNode());
-    }
-    @Test
-    void shouldUpdateCurrentNodeWhenMovementCompletes() {
-
-        // Arrange
-        Taxi taxi = new Taxi(A, 10.0);
-
-        taxi.startMovement(
-                new Movement(A, B, 50.0, 0.0)
-        );
-
-        // Act
-        boolean completed = taxi.advanceMovement(5.0);
-
-        // Assert
-        assertTrue(completed);
-        assertEquals(B, taxi.getCurrentNode());
-        assertFalse(taxi.isMoving());
-        assertTrue(taxi.getActiveMovement().isEmpty());
-    }
-    @Test
     void shouldCompleteMovementWhenAdvancementExceedsRemainingDistance() {
 
         // Arrange
@@ -182,23 +121,6 @@ class TaxiMovementTest {
         assertFalse(completed);
         assertEquals(A, taxi.getCurrentNode());
         assertFalse(taxi.isMoving());
-    }
-    @Test
-    void shouldReportCompletionOnlyOnce() {
-
-        // Arrange
-        Taxi taxi = new Taxi(A, 10.0);
-
-        taxi.startMovement(
-                new Movement(A, B, 50.0, 0.0)
-        );
-
-        // Act & Assert
-        assertFalse(taxi.advanceMovement(2.0));
-
-        assertTrue(taxi.advanceMovement(3.0));
-
-        assertFalse(taxi.advanceMovement(1.0));
     }
     @Test
     void shouldAllowNewMovementAfterPreviousMovementCompletes() {
@@ -251,6 +173,52 @@ class TaxiMovementTest {
         assertFalse(secondTaxi.isMoving());
 
         assertTrue(secondTaxi.getActiveMovement().isEmpty());
+    }
+    @Test
+    void shouldAdvanceMovementAndReportCompletionOnlyOnce() {
+
+        // Arrange
+        Taxi taxi = new Taxi(A, 10.0);
+
+        assertTrue(taxi.startMovement(
+                new Movement(A, B, 50.0, 0.0)
+        ));
+
+        // Advance by 20 metres
+        assertFalse(taxi.advanceMovement(2.0));
+
+        assertEquals(
+                new Movement(A, B, 50.0, 20.0),
+                taxi.getActiveMovement().orElseThrow()
+        );
+
+        assertEquals(A, taxi.getCurrentNode());
+        assertTrue(taxi.isMoving());
+
+        // Accumulate another 10 metres
+        assertFalse(taxi.advanceMovement(1.0));
+
+        assertEquals(
+                new Movement(A, B, 50.0, 30.0),
+                taxi.getActiveMovement().orElseThrow()
+        );
+
+        assertEquals(A, taxi.getCurrentNode());
+        assertTrue(taxi.isMoving());
+
+        // Complete the movement
+        assertTrue(taxi.advanceMovement(2.0));
+
+        assertEquals(B, taxi.getCurrentNode());
+        assertFalse(taxi.isMoving());
+        assertTrue(taxi.getActiveMovement().isEmpty());
+
+        // Completion must not be reported again
+        assertFalse(taxi.advanceMovement(1.0));
+
+        assertEquals(B, taxi.getCurrentNode());
+        assertFalse(taxi.isMoving());
+        assertTrue(taxi.getActiveMovement().isEmpty());
     }
 
 }
