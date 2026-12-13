@@ -1,6 +1,5 @@
+
 package application;
-
-
 
 import model.city.AStar;
 import model.city.Node;
@@ -11,6 +10,9 @@ import model.taxi.Taxi;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Map;
 import java.util.Optional;
@@ -23,19 +25,23 @@ class GeographicalTaxiRequestServiceTest {
     private static final long A = 1L;
     private static final long B = 2L;
     private static final long C = 3L;
-    private static final long UNKNOWN = 999L;
+
+    private static final GeographicalTransportationRequest REQUEST =
+            new GeographicalTransportationRequest(
+                    new RequestId("request-1"),
+                    B,
+                    C
+            );
 
     private Taxi taxi;
-    private RoadNetwork roadNetwork;
     private AStar aStar;
-
     private GeographicalTaxiRequestDispatcher dispatcher;
     private GeographicalTaxiRequestService service;
 
     @BeforeEach
     void setUp() {
 
-        roadNetwork = new RoadNetwork(
+        RoadNetwork roadNetwork = new RoadNetwork(
                 Map.of(
                         A, new Node(A, 44.0, 12.0),
                         B, new Node(B, 44.0, 12.001),
@@ -61,40 +67,49 @@ class GeographicalTaxiRequestServiceTest {
                 dispatcher
         );
     }
-    @Test
-    void shouldReturnFalseWhenDispatcherFails() {
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldReturnDispatcherResultWithoutAcceptingRequest(
+            boolean dispatchResult
+    ) {
 
         // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
-
-        when(dispatcher.dispatch(request))
-                .thenReturn(false);
+        when(dispatcher.dispatch(REQUEST))
+                .thenReturn(dispatchResult);
 
         // Act
-        boolean result = service.processRequest(request);
+        boolean result = service.processRequest(REQUEST);
 
         // Assert
-        assertFalse(result);
+        assertEquals(dispatchResult, result);
 
-        verify(dispatcher).dispatch(request);
+        verify(dispatcher).dispatch(REQUEST);
+        verifyNoInteractions(aStar);
 
         assertTrue(taxi.isAvailable());
         assertTrue(taxi.getCurrentRequest().isEmpty());
+        assertFalse(taxi.hasPassenger());
+        assertFalse(taxi.isMoving());
     }
-    @Test
-    void shouldRejectSubmissionWithUnknownPickupNode() {
+
+    @ParameterizedTest
+    @CsvSource({
+            "999, 3",
+            "2, 999",
+            "999, 998"
+    })
+    void shouldRejectSubmissionWithUnknownNode(
+            long pickup,
+            long destination
+    ) {
 
         // Arrange
         GeographicalTransportationRequest request =
                 new GeographicalTransportationRequest(
                         new RequestId("request-1"),
-                        UNKNOWN,
-                        C
+                        pickup,
+                        destination
                 );
 
         // Act
@@ -107,41 +122,14 @@ class GeographicalTaxiRequestServiceTest {
         verifyNoInteractions(aStar);
 
         assertTrue(taxi.getCurrentRequest().isEmpty());
+        assertTrue(taxi.isAvailable());
     }
-    @Test
-    void shouldRejectSubmissionWithUnknownDestinationNode() {
 
-        // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        UNKNOWN
-                );
-
-        // Act
-        boolean result = service.processRequest(request);
-
-        // Assert
-        assertFalse(result);
-
-        verifyNoInteractions(dispatcher);
-        verifyNoInteractions(aStar);
-
-        assertTrue(taxi.getCurrentRequest().isEmpty());
-    }
     @Test
     void shouldDispatchNewRequestWithoutChangingExistingCommitment() {
 
         // Arrange
-        GeographicalTransportationRequest originalRequest =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
-
-        assertTrue(taxi.acceptRequest(originalRequest));
+        assertTrue(taxi.acceptRequest(REQUEST));
 
         GeographicalTransportationRequest newRequest =
                 new GeographicalTransportationRequest(
@@ -163,7 +151,7 @@ class GeographicalTaxiRequestServiceTest {
         verifyNoInteractions(aStar);
 
         assertEquals(
-                Optional.of(originalRequest),
+                Optional.of(REQUEST),
                 taxi.getCurrentRequest()
         );
 
