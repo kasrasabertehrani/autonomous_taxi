@@ -42,7 +42,7 @@
 +!navigate_to(Destination)
     : position(Current) & not moving(_, _)
     <-
-        infrastructure.navigation.find_path(Current, Destination, Route);
+        infra.navigation.find_path(Current, Destination, Route);
         Route = [Current | Remaining];
         !follow_route(Remaining).
 

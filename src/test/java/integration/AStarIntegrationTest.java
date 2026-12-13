@@ -1,8 +1,7 @@
-package model;
-
+package integration;
 import application.MapLoader;
 import application.RoadNetworkBuilder;
-import infrastructure.OsmMapDataSource;
+import infra.OsmMapDataSource;
 
 import model.city.AStar;
 import model.city.MapData;

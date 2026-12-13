@@ -5,15 +5,15 @@ import application.RoadNetworkBuilder;
 import application.SimulationClock;
 import application.TaxiMovementService;
 
-import infrastructure.OsmMapDataSource;
+import infra.OsmMapDataSource;
 
 import model.city.RoadNetwork;
 import model.taxi.Movement;
 import model.taxi.Taxi;
 import model.taxi.TaxiPositionSnapshot;
 
-import infrastructure.view.MapProjection;
-import infrastructure.view.TaxiPositionProjection;
+import infra.view.MapProjection;
+import infra.view.TaxiPositionProjection;
 
 import org.junit.jupiter.api.Test;
 
