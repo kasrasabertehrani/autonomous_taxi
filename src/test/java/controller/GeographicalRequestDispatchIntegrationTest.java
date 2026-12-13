@@ -2,10 +2,8 @@ package controller;
 
 
 
-import bootstrap.SimulationBootstrap;
 import bootstrap.SimulationRuntime;
 
-import jason.asSemantics.Unifier;
 import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
 import jason.infra.local.BaseLocalMAS;
@@ -16,64 +14,21 @@ import model.request.RequestId;
 
 import org.junit.jupiter.api.Test;
 
-import java.time.Duration;
-
+import static controller.JasonIntegrationFixture.*;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GeographicalRequestDispatchIntegrationTest {
-
-    private static final long A = 9168219141L;
-    private static final long B = 2400707716L;
-    private static final long C = 1455212850L;
-
-    private static final double TAXI_SPEED = 10.0;
 
     @Test
     void shouldDeliverGeographicalRequestToTaxiAgent()
             throws Exception {
 
         // Arrange
-        try (
-                SimulationRuntime runtime =
-                        new SimulationBootstrap().initialize(
-                                "/filtered_map.osm",
-                                A,
-                                TAXI_SPEED,
-                                50
-                        );
+        try (SimulationRuntime runtime = createRuntime();
+             JasonTestRunner runner = createRunner(runtime)) {
 
-                JasonTestRunner runner =
-                        new JasonTestRunner(
-                                new GeographicalTaxiEnvironment(runtime)
-                        )
-        ) {
-
-            int result = runner.init(new String[]{
-                    "src/test/resources/geographical_navigation_test.mas2j",
-                    "--no-net"
-            });
-
-            assertEquals(0, result);
-
-            runner.create();
-
-            LocalAgArch taxi = runner.getAg("taxi");
-
-            assertNotNull(taxi);
-
-            runner.start();
-
-            Literal initialPosition = ASSyntax.createLiteral(
-                    "position",
-                    ASSyntax.createNumber(A)
-            );
-
-            await()
-                    .atMost(Duration.ofSeconds(5))
-                    .until(() ->
-                            agentBelieves(taxi, initialPosition)
-                    );
+            LocalAgArch taxi = startNavigationAgent(runner);
 
             assertSame(runner, BaseLocalMAS.getRunner());
 
@@ -104,7 +59,7 @@ class GeographicalRequestDispatchIntegrationTest {
             assertTrue(dispatched);
 
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() ->
                             agentBelieves(taxi, expectedBelief)
                     );
@@ -118,13 +73,4 @@ class GeographicalRequestDispatchIntegrationTest {
         }
     }
 
-    private boolean agentBelieves(
-            LocalAgArch agent,
-            Literal belief
-    ) {
-
-        return agent.getTS()
-                .getAg()
-                .believes(belief, new Unifier());
-    }
 }

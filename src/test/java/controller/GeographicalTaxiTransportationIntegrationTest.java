@@ -1,9 +1,7 @@
 package controller;
 
-import bootstrap.SimulationBootstrap;
 import bootstrap.SimulationRuntime;
 
-import jason.asSemantics.Unifier;
 import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
 import jason.infra.local.LocalAgArch;
@@ -14,62 +12,28 @@ import model.request.RequestId;
 import model.taxi.Movement;
 import org.junit.jupiter.api.Test;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
+import static controller.JasonIntegrationFixture.*;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GeographicalTaxiTransportationIntegrationTest {
 
-    private static final long A = 9168219141L;
-    private static final long B = 2400707716L;
-    private static final long C = 1455212850L;
-
-    private static final double TAXI_SPEED = 10.0;
+    private static final String REQUEST_DISCARDED_OBSERVER =
+            "-request_transportation(Id, P, D) <- +test_request_discarded(Id).";
 
     @Test
     void shouldAutonomouslyCompleteTransportationLifecycle()
             throws Exception {
 
         // Arrange
-        try (
-                SimulationRuntime runtime =
-                        new SimulationBootstrap().initialize(
-                                "/filtered_map.osm",
-                                A,
-                                TAXI_SPEED,
-                                50
-                        );
+        try (SimulationRuntime runtime = createRuntime();
+             JasonTestRunner runner = createRunner(runtime)) {
 
-                JasonTestRunner runner =
-                        new JasonTestRunner(
-                                new GeographicalTaxiEnvironment(runtime)
-                        )
-        ) {
-
-            int result = runner.init(new String[]{
-                    "src/test/resources/geographical_transportation_test.mas2j",
-                    "--no-net"
-            });
-
-            assertEquals(0, result);
-
-            runner.create();
-
-            LocalAgArch taxi = runner.getAg("taxi");
-
-            assertNotNull(taxi);
-
-            taxi.getTS().getAg().getPL().add(
-                    ASSyntax.parsePlan(
-                            "-request_transportation(Id, P, D) " +
-                                    "<- +test_request_discarded(Id)."
-                    )
-            );
-
-            runner.start();
+            LocalAgArch taxi = startAgent(runner, TRANSPORTATION_CONFIG,
+                    REQUEST_DISCARDED_OBSERVER);
 
             Literal initialPosition = ASSyntax.createLiteral(
                     "position",
@@ -81,7 +45,7 @@ class GeographicalTaxiTransportationIntegrationTest {
             );
 
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() ->
                             agentBelieves(taxi, initialPosition)
                                     && agentBelieves(taxi, availableStatus)
@@ -104,7 +68,7 @@ class GeographicalTaxiTransportationIntegrationTest {
 
             // Wait for autonomous acceptance before advancing time.
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() -> runtime.taxi().getCurrentRequest()
                             .equals(Optional.of(request)));
 
@@ -122,13 +86,13 @@ class GeographicalTaxiTransportationIntegrationTest {
             );
 
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() -> agentBelieves(taxi, goingToPickup)
                             && agentBelieves(taxi, expectedRequest));
 
             // Wait for movement towards pickup
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() -> runtime.taxi().isMoving());
 
             Movement pickupMovement = runtime.taxi()
@@ -145,7 +109,7 @@ class GeographicalTaxiTransportationIntegrationTest {
                     "moving", ASSyntax.createNumber(A), ASSyntax.createNumber(B)
             );
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() -> agentBelieves(taxi, movingToPickup));
 
             double pickupTravelTime = pickupMovement.totalDistance() / TAXI_SPEED;
@@ -162,7 +126,7 @@ class GeographicalTaxiTransportationIntegrationTest {
 
             // Wait for autonomous pickup
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() -> runtime.taxi().hasPassenger());
 
             assertEquals(B, runtime.taxi().getCurrentNode());
@@ -175,14 +139,14 @@ class GeographicalTaxiTransportationIntegrationTest {
             );
             Literal transporting = ASSyntax.parseLiteral("taxi_state(transporting)");
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() -> agentBelieves(taxi, positionB)
                             && agentBelieves(taxi, transporting)
                             && agentBelieves(taxi, expectedRequest));
 
             // Wait for movement towards destination
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() -> runtime.taxi().isMoving());
 
             Movement destinationMovement = runtime.taxi()
@@ -198,7 +162,7 @@ class GeographicalTaxiTransportationIntegrationTest {
                     "moving", ASSyntax.createNumber(B), ASSyntax.createNumber(C)
             );
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() -> agentBelieves(taxi, movingToDestination)
                             && agentBelieves(taxi, transporting));
 
@@ -229,7 +193,7 @@ class GeographicalTaxiTransportationIntegrationTest {
 
             // Assert autonomous request completion
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() ->
                             runtime.taxi()
                                     .getLastCompletedRequestId()
@@ -265,7 +229,7 @@ class GeographicalTaxiTransportationIntegrationTest {
                     );
 
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() ->
                             agentBelieves(taxi, finalPosition)
                                     && agentBelieves(taxi, availableStatus)
@@ -280,7 +244,7 @@ class GeographicalTaxiTransportationIntegrationTest {
             );
 
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() ->
                             agentBelieves(taxi, discardedRequest)
                     );
@@ -300,43 +264,11 @@ class GeographicalTaxiTransportationIntegrationTest {
             throws Exception {
 
         // Arrange
-        try (
-                SimulationRuntime runtime =
-                        new SimulationBootstrap().initialize(
-                                "/filtered_map.osm",
-                                A,
-                                TAXI_SPEED,
-                                50
-                        );
+        try (SimulationRuntime runtime = createRuntime();
+             JasonTestRunner runner = createRunner(runtime)) {
 
-                JasonTestRunner runner =
-                        new JasonTestRunner(
-                                new GeographicalTaxiEnvironment(runtime)
-                        )
-        ) {
-
-            int result = runner.init(new String[]{
-                    "src/test/resources/geographical_transportation_test.mas2j",
-                    "--no-net"
-            });
-
-            assertEquals(0, result);
-
-            runner.create();
-
-            LocalAgArch taxi = runner.getAg("taxi");
-
-            assertNotNull(taxi);
-
-            // Test-only observer for discarded requests
-            taxi.getTS().getAg().getPL().add(
-                    ASSyntax.parsePlan(
-                            "-request_transportation(Id, P, D) " +
-                                    "<- +test_request_discarded(Id)."
-                    )
-            );
-
-            runner.start();
+            LocalAgArch taxi = startAgent(runner, TRANSPORTATION_CONFIG,
+                    REQUEST_DISCARDED_OBSERVER);
 
             Literal initialPosition = ASSyntax.createLiteral(
                     "position",
@@ -348,7 +280,7 @@ class GeographicalTaxiTransportationIntegrationTest {
             );
 
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() ->
                             agentBelieves(taxi, initialPosition)
                                     && agentBelieves(taxi, availableStatus)
@@ -368,7 +300,7 @@ class GeographicalTaxiTransportationIntegrationTest {
 
             // Wait until the Taxi starts serving the first request
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() -> runtime.taxi().isMoving());
 
             Literal occupiedStatus = ASSyntax.parseLiteral(
@@ -376,7 +308,7 @@ class GeographicalTaxiTransportationIntegrationTest {
             );
 
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() ->
                             agentBelieves(taxi, occupiedStatus)
                     );
@@ -404,7 +336,7 @@ class GeographicalTaxiTransportationIntegrationTest {
             );
 
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() ->
                             agentBelieves(taxi, discardedRequest)
                     );
@@ -439,20 +371,8 @@ class GeographicalTaxiTransportationIntegrationTest {
         // Arrange
         long unreachableDestination = 250762010L;
 
-        try (
-                SimulationRuntime runtime =
-                        new SimulationBootstrap().initialize(
-                                "/filtered_map.osm",
-                                A,
-                                TAXI_SPEED,
-                                50
-                        );
-
-                JasonTestRunner runner =
-                        new JasonTestRunner(
-                                new GeographicalTaxiEnvironment(runtime)
-                        )
-        ) {
+        try (SimulationRuntime runtime = createRuntime();
+             JasonTestRunner runner = createRunner(runtime)) {
 
             // Verify geographical assumptions
             assertFalse(
@@ -467,28 +387,8 @@ class GeographicalTaxiTransportationIntegrationTest {
                             .isEmpty()
             );
 
-            int result = runner.init(new String[]{
-                    "src/test/resources/geographical_transportation_test.mas2j",
-                    "--no-net"
-            });
-
-            assertEquals(0, result);
-
-            runner.create();
-
-            LocalAgArch taxi = runner.getAg("taxi");
-
-            assertNotNull(taxi);
-
-            // Test-only observer for discarded requests
-            taxi.getTS().getAg().getPL().add(
-                    ASSyntax.parsePlan(
-                            "-request_transportation(Id, P, D) " +
-                                    "<- +test_request_discarded(Id)."
-                    )
-            );
-
-            runner.start();
+            LocalAgArch taxi = startAgent(runner, TRANSPORTATION_CONFIG,
+                    REQUEST_DISCARDED_OBSERVER);
 
             Literal initialPosition = ASSyntax.createLiteral(
                     "position",
@@ -500,7 +400,7 @@ class GeographicalTaxiTransportationIntegrationTest {
             );
 
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() ->
                             agentBelieves(taxi, initialPosition)
                                     && agentBelieves(taxi, availableStatus)
@@ -525,7 +425,7 @@ class GeographicalTaxiTransportationIntegrationTest {
             );
 
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() ->
                             agentBelieves(taxi, discardedRequest)
                     );
@@ -573,7 +473,7 @@ class GeographicalTaxiTransportationIntegrationTest {
     ) {
 
         await()
-                .atMost(Duration.ofSeconds(5))
+                .atMost(AGENT_TIMEOUT)
                 .until(() -> runtime.taxi().isMoving());
 
         Movement movement = runtime.taxi()
@@ -602,20 +502,8 @@ class GeographicalTaxiTransportationIntegrationTest {
             throws Exception {
 
         // Arrange
-        try (
-                SimulationRuntime runtime =
-                        new SimulationBootstrap().initialize(
-                                "/filtered_map.osm",
-                                A,
-                                TAXI_SPEED,
-                                50
-                        );
-
-                JasonTestRunner runner =
-                        new JasonTestRunner(
-                                new GeographicalTaxiEnvironment(runtime)
-                        )
-        ) {
+        try (SimulationRuntime runtime = createRuntime();
+             JasonTestRunner runner = createRunner(runtime)) {
 
             // Verify that the second journey is feasible
             List<Long> secondRoute = runtime.aStar()
@@ -623,20 +511,7 @@ class GeographicalTaxiTransportationIntegrationTest {
 
             assertTrue(secondRoute.size() > 1);
 
-            int result = runner.init(new String[]{
-                    "src/test/resources/geographical_transportation_test.mas2j",
-                    "--no-net"
-            });
-
-            assertEquals(0, result);
-
-            runner.create();
-
-            LocalAgArch taxi = runner.getAg("taxi");
-
-            assertNotNull(taxi);
-
-            runner.start();
+            LocalAgArch taxi = startAgent(runner, TRANSPORTATION_CONFIG);
 
             Literal initialPosition = ASSyntax.createLiteral(
                     "position",
@@ -648,7 +523,7 @@ class GeographicalTaxiTransportationIntegrationTest {
             );
 
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() ->
                             agentBelieves(taxi, initialPosition)
                                     && agentBelieves(taxi, availableStatus)
@@ -675,7 +550,7 @@ class GeographicalTaxiTransportationIntegrationTest {
 
             // Verify first request completion
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() ->
                             runtime.taxi()
                                     .getLastCompletedRequestId()
@@ -705,7 +580,7 @@ class GeographicalTaxiTransportationIntegrationTest {
 
             // Wait until the agent is ready for another request
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() ->
                             agentBelieves(taxi, availableStatus)
                                     && agentBelieves(taxi, positionC)
@@ -731,7 +606,7 @@ class GeographicalTaxiTransportationIntegrationTest {
 
             // The Taxi is already at the pickup location
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() -> runtime.taxi().hasPassenger());
 
             assertEquals(C, runtime.taxi().getCurrentNode());
@@ -754,7 +629,7 @@ class GeographicalTaxiTransportationIntegrationTest {
 
             // Verify second request completion
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() ->
                             runtime.taxi()
                                     .getLastCompletedRequestId()
@@ -791,7 +666,7 @@ class GeographicalTaxiTransportationIntegrationTest {
             );
 
             await()
-                    .atMost(Duration.ofSeconds(5))
+                    .atMost(AGENT_TIMEOUT)
                     .until(() ->
                             agentBelieves(taxi, availableStatus)
                                     && agentBelieves(taxi, positionB)
@@ -804,13 +679,4 @@ class GeographicalTaxiTransportationIntegrationTest {
         }
     }
 
-    private boolean agentBelieves(
-            LocalAgArch agent,
-            Literal belief
-    ) {
-
-        return agent.getTS()
-                .getAg()
-                .believes(belief, new Unifier());
-    }
 }

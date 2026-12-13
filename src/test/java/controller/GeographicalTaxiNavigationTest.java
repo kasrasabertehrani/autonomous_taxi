@@ -1,10 +1,8 @@
 package controller;
 
-import bootstrap.SimulationBootstrap;
 import bootstrap.SimulationRuntime;
 
 import jason.asSemantics.Message;
-import jason.asSemantics.Unifier;
 import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
 import jason.infra.local.LocalAgArch;
@@ -22,24 +20,18 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static controller.JasonIntegrationFixture.*;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GeographicalTaxiNavigationTest {
-
-    private static final long A = 9168219141L;
-    private static final long B = 2400707716L;
-    private static final long C = 1455212850L;
-
-    private static final double TAXI_SPEED = 10.0;
-    private static final Duration AGENT_TIMEOUT = Duration.ofSeconds(5);
 
     @Test
     void shouldCompleteNavigationGoalOnlyAfterArrival() throws Exception {
         try (SimulationRuntime runtime = createRuntime();
              JasonTestRunner runner = createRunner(runtime)) {
 
-            LocalAgArch taxi = startAgent(runner,
+            LocalAgArch taxi = startNavigationAgent(runner,
                     "+!test_navigation(Destination) <- "
                             + "!travel_to_adjacent_node(Destination); "
                             + "+navigation_completed(Destination).");
@@ -60,7 +52,7 @@ class GeographicalTaxiNavigationTest {
         try (SimulationRuntime runtime = createRuntime();
              JasonTestRunner runner = createRunner(runtime)) {
 
-            LocalAgArch taxi = startAgent(runner,
+            LocalAgArch taxi = startNavigationAgent(runner,
                     "+!test_find_path(Start, Destination) <- "
                             + "navigation.find_path(Start, Destination, Route); "
                             + "+calculated_route(Route).");
@@ -82,7 +74,7 @@ class GeographicalTaxiNavigationTest {
         try (SimulationRuntime runtime = createRuntime();
              JasonTestRunner runner = createRunner(runtime)) {
 
-            LocalAgArch taxi = startAgent(runner,
+            LocalAgArch taxi = startNavigationAgent(runner,
                     "+!test_follow_route(Route) <- "
                             + "!follow_route(Route); +route_completed.");
 
@@ -121,7 +113,7 @@ class GeographicalTaxiNavigationTest {
             assertTrue(runtime.roadNetwork().findEdge(B, C).isPresent());
             assertTrue(runtime.roadNetwork().findEdge(A, C).isEmpty());
 
-            LocalAgArch taxi = startAgent(runner,
+            LocalAgArch taxi = startNavigationAgent(runner,
                     "+!test_navigate_to(Destination) <- "
                             + "!navigate_to(Destination); "
                             + "+navigation_completed(Destination).");
@@ -152,7 +144,7 @@ class GeographicalTaxiNavigationTest {
         try (SimulationRuntime runtime = createRuntime();
              JasonTestRunner runner = createRunner(runtime)) {
 
-            LocalAgArch taxi = startAgent(runner,
+            LocalAgArch taxi = startNavigationAgent(runner,
                     "+!test_navigation(Destination) <- "
                             + "!navigate_to(Destination); "
                             + "+navigation_completed(Destination).",
@@ -175,36 +167,6 @@ class GeographicalTaxiNavigationTest {
             assertEquals(A, runtime.taxi().getCurrentNode());
             assertFalse(runtime.taxi().isMoving());
         }
-    }
-
-    private SimulationRuntime createRuntime() throws Exception {
-        return new SimulationBootstrap().initialize(
-                "/filtered_map.osm", A, TAXI_SPEED, 50);
-    }
-
-    private JasonTestRunner createRunner(SimulationRuntime runtime) {
-        return new JasonTestRunner(new GeographicalTaxiEnvironment(runtime));
-    }
-
-    private LocalAgArch startAgent(JasonTestRunner runner, String... plans)
-            throws Exception {
-        assertEquals(0, runner.init(new String[]{
-                "src/test/resources/geographical_navigation_test.mas2j", "--no-net"
-        }));
-
-        runner.create();
-        LocalAgArch taxi = runner.getAg("taxi");
-        assertNotNull(taxi);
-
-        for (String plan : plans) {
-            taxi.getTS().getAg().getPL().add(ASSyntax.parsePlan(plan));
-        }
-
-        runner.start();
-        Literal initialPosition = ASSyntax.createLiteral(
-                "position", ASSyntax.createNumber(A));
-        await().atMost(AGENT_TIMEOUT).until(() -> agentBelieves(taxi, initialPosition));
-        return taxi;
     }
 
     private void assignGoal(LocalAgArch taxi, Literal goal) throws Exception {
@@ -247,7 +209,4 @@ class GeographicalTaxiNavigationTest {
         assertFalse(runtime.taxi().isMoving());
     }
 
-    private boolean agentBelieves(LocalAgArch agent, Literal belief) {
-        return agent.getTS().getAg().believes(belief, new Unifier());
-    }
 }
