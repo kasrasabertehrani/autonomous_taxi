@@ -456,9 +456,11 @@ class GeographicalTaxiTransportationTest {
         );
     }
     @Test
-    void shouldBeAvailableWhenCreated() {
+    void shouldHaveCorrectInitialState() {
 
         Taxi taxi = new Taxi(A);
+
+        assertEquals(A, taxi.getCurrentNode());
 
         assertTrue(taxi.isAvailable());
         assertFalse(taxi.hasPassenger());

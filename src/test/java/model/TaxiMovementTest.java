@@ -229,5 +229,28 @@ class TaxiMovementTest {
                         .distanceTravelled()
         );
     }
+    @Test
+    void shouldMaintainIndependentPositionsForDifferentTaxis() {
+
+        // Arrange
+        Taxi firstTaxi = new Taxi(A, 10.0);
+        Taxi secondTaxi = new Taxi(C, 10.0);
+
+        // Act
+        assertTrue(firstTaxi.startMovement(
+                new Movement(A, B, 50.0, 0.0)
+        ));
+
+        assertTrue(firstTaxi.advanceMovement(5.0));
+
+        // Assert
+        assertEquals(B, firstTaxi.getCurrentNode());
+        assertEquals(C, secondTaxi.getCurrentNode());
+
+        assertFalse(firstTaxi.isMoving());
+        assertFalse(secondTaxi.isMoving());
+
+        assertTrue(secondTaxi.getActiveMovement().isEmpty());
+    }
 
 }
