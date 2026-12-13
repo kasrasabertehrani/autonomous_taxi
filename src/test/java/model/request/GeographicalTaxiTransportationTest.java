@@ -1,8 +1,11 @@
 package model.request;
 
-
-
-import model.taxi.*;
+import model.taxi.Movement;
+import model.taxi.Taxi;
+import model.taxi.TaxiPositionSnapshot;
+import model.taxi.TaxiSnapshot;
+import model.taxi.TaxiStatus;
+import model.taxi.TaxiTransportationSnapshot;
 
 import org.junit.jupiter.api.Test;
 
@@ -16,21 +19,21 @@ class GeographicalTaxiTransportationTest {
     private static final long B = 2400707716L;
     private static final long C = 1455212850L;
 
+    private static final double TAXI_SPEED = 10.0;
+    private static final double MOVEMENT_DISTANCE = 100.0;
+
+    private static final GeographicalTransportationRequest REQUEST =
+            new GeographicalTransportationRequest(
+                    new RequestId("request-1"), B, C
+            );
+
     @Test
     void shouldAcceptGeographicalRequestWhenAvailable() {
-
         // Arrange
         Taxi taxi = new Taxi(A);
 
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
-
         // Act
-        boolean result = taxi.acceptRequest(request);
+        boolean result = taxi.acceptRequest(REQUEST);
 
         // Assert
         assertTrue(result);
@@ -38,7 +41,7 @@ class GeographicalTaxiTransportationTest {
         assertFalse(taxi.hasPassenger());
 
         assertEquals(
-                Optional.of(request),
+                Optional.of(REQUEST),
                 taxi.getCurrentRequest()
         );
 
@@ -48,24 +51,12 @@ class GeographicalTaxiTransportationTest {
 
     @Test
     void shouldPickUpPassengerAfterArrivingAtPickupNode() {
-
         // Arrange
-        Taxi taxi = new Taxi(A, 10.0);
+        Taxi taxi = new Taxi(A, TAXI_SPEED);
 
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
+        assertTrue(taxi.acceptRequest(REQUEST));
 
-        assertTrue(taxi.acceptRequest(request));
-
-        assertTrue(taxi.startMovement(
-                new Movement(A, B, 100.0, 0.0)
-        ));
-
-        assertTrue(taxi.advanceMovement(10.0));
+        moveTaxi(taxi, A, B);
 
         // Act
         boolean result = taxi.pickup();
@@ -76,7 +67,7 @@ class GeographicalTaxiTransportationTest {
         assertFalse(taxi.isAvailable());
 
         assertEquals(
-                Optional.of(request),
+                Optional.of(REQUEST),
                 taxi.getCurrentRequest()
         );
 
@@ -84,20 +75,13 @@ class GeographicalTaxiTransportationTest {
         assertFalse(taxi.isMoving());
         assertTrue(taxi.getLastCompletedRequestId().isEmpty());
     }
+
     @Test
     void shouldRejectPickupAtIncorrectNode() {
-
         // Arrange
         Taxi taxi = new Taxi(A);
 
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
-
-        assertTrue(taxi.acceptRequest(request));
+        assertTrue(taxi.acceptRequest(REQUEST));
 
         // Act
         boolean result = taxi.pickup();
@@ -108,30 +92,23 @@ class GeographicalTaxiTransportationTest {
         assertFalse(taxi.isAvailable());
 
         assertEquals(
-                Optional.of(request),
+                Optional.of(REQUEST),
                 taxi.getCurrentRequest()
         );
     }
+
     @Test
     void shouldRejectPickupWhileMovingFromPickupNode() {
-
         // Arrange
         Taxi taxi = new Taxi(B);
 
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
-
-        assertTrue(taxi.acceptRequest(request));
+        assertTrue(taxi.acceptRequest(REQUEST));
 
         assertTrue(taxi.startMovement(
-                new Movement(B, C, 100.0, 0.0)
+                new Movement(B, C, MOVEMENT_DISTANCE, 0.0)
         ));
 
-        taxi.advanceMovement(5.0);
+        assertFalse(taxi.advanceMovement(5.0));
 
         assertEquals(B, taxi.getCurrentNode());
         assertTrue(taxi.isMoving());
@@ -145,13 +122,13 @@ class GeographicalTaxiTransportationTest {
         assertTrue(taxi.isMoving());
 
         assertEquals(
-                Optional.of(request),
+                Optional.of(REQUEST),
                 taxi.getCurrentRequest()
         );
     }
+
     @Test
     void shouldRejectPickupWithoutAcceptedRequest() {
-
         // Arrange
         Taxi taxi = new Taxi(B);
 
@@ -164,20 +141,13 @@ class GeographicalTaxiTransportationTest {
         assertTrue(taxi.isAvailable());
         assertTrue(taxi.getCurrentRequest().isEmpty());
     }
+
     @Test
     void shouldRejectPickupWhenPassengerIsAlreadyOnBoard() {
-
         // Arrange
         Taxi taxi = new Taxi(B);
 
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
-
-        assertTrue(taxi.acceptRequest(request));
+        assertTrue(taxi.acceptRequest(REQUEST));
         assertTrue(taxi.pickup());
 
         // Act
@@ -189,41 +159,25 @@ class GeographicalTaxiTransportationTest {
         assertFalse(taxi.isAvailable());
 
         assertEquals(
-                Optional.of(request),
+                Optional.of(REQUEST),
                 taxi.getCurrentRequest()
         );
     }
 
     @Test
     void shouldCompleteRequestAfterDroppingOffPassenger() {
-
         // Arrange
-        Taxi taxi = new Taxi(A, 10.0);
+        Taxi taxi = new Taxi(A, TAXI_SPEED);
 
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
-
-        assertTrue(taxi.acceptRequest(request));
+        assertTrue(taxi.acceptRequest(REQUEST));
 
         // Travel to pickup node
-        assertTrue(taxi.startMovement(
-                new Movement(A, B, 100.0, 0.0)
-        ));
-
-        assertTrue(taxi.advanceMovement(10.0));
+        moveTaxi(taxi, A, B);
 
         assertTrue(taxi.pickup());
 
         // Travel to destination
-        assertTrue(taxi.startMovement(
-                new Movement(B, C, 100.0, 0.0)
-        ));
-
-        assertTrue(taxi.advanceMovement(10.0));
+        moveTaxi(taxi, B, C);
 
         // Act
         boolean result = taxi.dropOff();
@@ -235,7 +189,7 @@ class GeographicalTaxiTransportationTest {
         assertTrue(taxi.getCurrentRequest().isEmpty());
 
         assertEquals(
-                Optional.of(request.requestId()),
+                Optional.of(REQUEST.requestId()),
                 taxi.getLastCompletedRequestId()
         );
 
@@ -245,18 +199,10 @@ class GeographicalTaxiTransportationTest {
 
     @Test
     void shouldRejectDropoffAtIncorrectNode() {
-
         // Arrange
         Taxi taxi = new Taxi(B);
 
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
-
-        assertTrue(taxi.acceptRequest(request));
+        assertTrue(taxi.acceptRequest(REQUEST));
         assertTrue(taxi.pickup());
 
         // Act
@@ -268,7 +214,7 @@ class GeographicalTaxiTransportationTest {
         assertFalse(taxi.isAvailable());
 
         assertEquals(
-                Optional.of(request),
+                Optional.of(REQUEST),
                 taxi.getCurrentRequest()
         );
 
@@ -277,32 +223,20 @@ class GeographicalTaxiTransportationTest {
 
     @Test
     void shouldRejectDropoffWhileMovingFromDestination() {
-
         // Arrange
-        Taxi taxi = new Taxi(B, 10.0);
+        Taxi taxi = new Taxi(B, TAXI_SPEED);
 
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
-
-        assertTrue(taxi.acceptRequest(request));
+        assertTrue(taxi.acceptRequest(REQUEST));
         assertTrue(taxi.pickup());
 
-        assertTrue(taxi.startMovement(
-                new Movement(B, C, 100.0, 0.0)
-        ));
-
-        assertTrue(taxi.advanceMovement(10.0));
+        moveTaxi(taxi, B, C);
 
         // Start another movement before dropping off
         assertTrue(taxi.startMovement(
-                new Movement(C, A, 100.0, 0.0)
+                new Movement(C, A, MOVEMENT_DISTANCE, 0.0)
         ));
 
-        taxi.advanceMovement(5.0);
+        assertFalse(taxi.advanceMovement(5.0));
 
         assertEquals(C, taxi.getCurrentNode());
         assertTrue(taxi.isMoving());
@@ -316,7 +250,7 @@ class GeographicalTaxiTransportationTest {
         assertTrue(taxi.isMoving());
 
         assertEquals(
-                Optional.of(request),
+                Optional.of(REQUEST),
                 taxi.getCurrentRequest()
         );
 
@@ -325,18 +259,10 @@ class GeographicalTaxiTransportationTest {
 
     @Test
     void shouldRejectDropoffWithoutPickingUpPassenger() {
-
         // Arrange
         Taxi taxi = new Taxi(C);
 
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
-
-        assertTrue(taxi.acceptRequest(request));
+        assertTrue(taxi.acceptRequest(REQUEST));
 
         // Act
         boolean result = taxi.dropOff();
@@ -347,7 +273,7 @@ class GeographicalTaxiTransportationTest {
         assertFalse(taxi.isAvailable());
 
         assertEquals(
-                Optional.of(request),
+                Optional.of(REQUEST),
                 taxi.getCurrentRequest()
         );
 
@@ -356,7 +282,6 @@ class GeographicalTaxiTransportationTest {
 
     @Test
     void shouldRejectDropoffWithoutAcceptedRequest() {
-
         // Arrange
         Taxi taxi = new Taxi(C);
 
@@ -370,9 +295,9 @@ class GeographicalTaxiTransportationTest {
         assertTrue(taxi.getCurrentRequest().isEmpty());
         assertTrue(taxi.getLastCompletedRequestId().isEmpty());
     }
+
     @Test
     void shouldCaptureCompleteInitialTaxiSnapshot() {
-
         // Arrange
         Taxi taxi = new Taxi(A);
 
@@ -381,80 +306,49 @@ class GeographicalTaxiTransportationTest {
 
         // Assert
         assertEquals(
-                new TaxiPositionSnapshot(A, Optional.empty()),
-                snapshot.position()
-        );
-
-        assertEquals(
-                TaxiStatus.AVAILABLE,
-                snapshot.transportation().status()
-        );
-
-        assertTrue(
-                snapshot.transportation()
-                        .currentRequest()
-                        .isEmpty()
+                new TaxiSnapshot(
+                        new TaxiPositionSnapshot(A, Optional.empty()),
+                        new TaxiTransportationSnapshot(
+                                TaxiStatus.AVAILABLE, Optional.empty()
+                        )
+                ),
+                snapshot
         );
     }
+
     @Test
     void shouldPreserveCapturedSnapshotAfterTaxiStateChanges() {
-
         // Arrange
-        Taxi taxi = new Taxi(A, 10.0);
-
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
-
-        assertTrue(taxi.acceptRequest(request));
-
+        Taxi taxi = new Taxi(A, TAXI_SPEED);
+        assertTrue(taxi.acceptRequest(REQUEST));
         TaxiSnapshot beforePickup = taxi.getSnapshot();
 
         // Act
-        assertTrue(taxi.startMovement(
-                new Movement(A, B, 100.0, 0.0)
-        ));
-
-        assertTrue(taxi.advanceMovement(10.0));
+        moveTaxi(taxi, A, B);
         assertTrue(taxi.pickup());
-
         TaxiSnapshot afterPickup = taxi.getSnapshot();
 
-        // Assert previous snapshot
+        // Assert
         assertEquals(
-                new TaxiPositionSnapshot(A, Optional.empty()),
-                beforePickup.position()
+                new TaxiSnapshot(
+                        new TaxiPositionSnapshot(A, Optional.empty()),
+                        new TaxiTransportationSnapshot(
+                                TaxiStatus.GOING_TO_PICKUP, Optional.of(REQUEST)
+                        )
+                ),
+                beforePickup
         );
-
         assertEquals(
-                TaxiStatus.GOING_TO_PICKUP,
-                beforePickup.transportation().status()
-        );
-
-        assertEquals(
-                Optional.of(request),
-                beforePickup.transportation().currentRequest()
-        );
-
-        // Assert new snapshot
-        assertEquals(
-                new TaxiPositionSnapshot(B, Optional.empty()),
-                afterPickup.position()
-        );
-
-        assertEquals(
-                TaxiStatus.TRANSPORTING,
-                afterPickup.transportation().status()
-        );
-
-        assertEquals(
-                Optional.of(request),
-                afterPickup.transportation().currentRequest()
+                new TaxiSnapshot(
+                        new TaxiPositionSnapshot(B, Optional.empty()),
+                        new TaxiTransportationSnapshot(
+                                TaxiStatus.TRANSPORTING, Optional.of(REQUEST)
+                        )
+                ),
+                afterPickup
         );
     }
+
     @Test
     void shouldHaveCorrectInitialState() {
 
@@ -467,18 +361,11 @@ class GeographicalTaxiTransportationTest {
         assertTrue(taxi.getCurrentRequest().isEmpty());
         assertTrue(taxi.getLastCompletedRequestId().isEmpty());
     }
+
     @Test
     void shouldRejectRequestWhenAlreadyCommitted() {
-
         // Arrange
         Taxi taxi = new Taxi(A);
-
-        GeographicalTransportationRequest firstRequest =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
 
         GeographicalTransportationRequest secondRequest =
                 new GeographicalTransportationRequest(
@@ -487,7 +374,7 @@ class GeographicalTaxiTransportationTest {
                         B
                 );
 
-        assertTrue(taxi.acceptRequest(firstRequest));
+        assertTrue(taxi.acceptRequest(REQUEST));
 
         // Act
         boolean result = taxi.acceptRequest(secondRequest);
@@ -495,16 +382,16 @@ class GeographicalTaxiTransportationTest {
         // Assert
         assertFalse(result);
         assertEquals(
-                Optional.of(firstRequest),
+                Optional.of(REQUEST),
                 taxi.getCurrentRequest()
         );
 
         assertFalse(taxi.isAvailable());
         assertFalse(taxi.hasPassenger());
     }
+
     @Test
     void shouldRejectNullRequestWithoutChangingState() {
-
         // Arrange
         Taxi taxi = new Taxi(A);
 
@@ -518,11 +405,11 @@ class GeographicalTaxiTransportationTest {
         assertTrue(taxi.isAvailable());
         assertFalse(taxi.hasPassenger());
     }
+
     @Test
     void shouldRecordMostRecentlyCompletedRequest() {
-
         // Arrange
-        Taxi taxi = new Taxi(A, 10.0);
+        Taxi taxi = new Taxi(A, TAXI_SPEED);
 
         GeographicalTransportationRequest firstRequest =
                 new GeographicalTransportationRequest(
@@ -541,11 +428,7 @@ class GeographicalTaxiTransportationTest {
         assertTrue(taxi.acceptRequest(firstRequest));
         assertTrue(taxi.pickup());
 
-        assertTrue(taxi.startMovement(
-                new Movement(A, B, 100.0, 0.0)
-        ));
-
-        assertTrue(taxi.advanceMovement(10.0));
+        moveTaxi(taxi, A, B);
         assertTrue(taxi.dropOff());
 
         assertEquals(
@@ -557,11 +440,7 @@ class GeographicalTaxiTransportationTest {
         assertTrue(taxi.acceptRequest(secondRequest));
         assertTrue(taxi.pickup());
 
-        assertTrue(taxi.startMovement(
-                new Movement(B, C, 100.0, 0.0)
-        ));
-
-        assertTrue(taxi.advanceMovement(10.0));
+        moveTaxi(taxi, B, C);
         assertTrue(taxi.dropOff());
 
         // Assert
@@ -573,5 +452,14 @@ class GeographicalTaxiTransportationTest {
         assertTrue(taxi.isAvailable());
         assertTrue(taxi.getCurrentRequest().isEmpty());
         assertFalse(taxi.hasPassenger());
+    }
+
+    private void moveTaxi(Taxi taxi, long from, long to) {
+        assertTrue(taxi.startMovement(
+                new Movement(from, to, MOVEMENT_DISTANCE, 0.0)
+        ));
+        assertTrue(taxi.advanceMovement(MOVEMENT_DISTANCE / TAXI_SPEED));
+        assertEquals(to, taxi.getCurrentNode());
+        assertFalse(taxi.isMoving());
     }
 }
