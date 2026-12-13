@@ -1,4 +1,4 @@
-package model;
+package integration;
 
 import application.MapLoader;
 import application.RoadNetworkBuilder;
@@ -12,8 +12,8 @@ import model.taxi.Movement;
 import model.taxi.Taxi;
 import model.taxi.TaxiPositionSnapshot;
 
-import view.MapProjection;
-import view.TaxiPositionProjection;
+import infrastructure.view.MapProjection;
+import infrastructure.view.TaxiPositionProjection;
 
 import org.junit.jupiter.api.Test;
 
