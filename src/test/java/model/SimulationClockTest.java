@@ -1,72 +1,52 @@
+
 package model;
 
 import application.SimulationClock;
 import application.TickListener;
+
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import org.mockito.InOrder;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-public class SimulationClockTest {
+class SimulationClockTest {
+
+    private SimulationClock clock;
+
+    @BeforeEach
+    void setUp() {
+        clock = new SimulationClock();
+    }
+
     @Test
     void shouldStartAtZeroSimulationTime() {
 
-        SimulationClock clock = new SimulationClock();
-
         assertEquals(0.0, clock.getCurrentTime());
     }
-    @Test
-    void shouldAdvanceSimulationTimeWhenTickOccurs() {
 
-        // Arrange
-        SimulationClock clock = new SimulationClock();
-
-        // Act
-        clock.tick(0.5);
-
-        // Assert
-        assertEquals(0.5, clock.getCurrentTime());
-    }
     @Test
     void shouldAccumulateTimeAcrossMultipleTicks() {
 
-        // Arrange
-        SimulationClock clock = new SimulationClock();
-
-        // Act
+        // Act & Assert
         clock.tick(0.5);
-        clock.tick(1.0);
-        clock.tick(2.0);
+        assertEquals(0.5, clock.getCurrentTime());
 
-        // Assert
+        clock.tick(1.0);
+        assertEquals(1.5, clock.getCurrentTime());
+
+        clock.tick(2.0);
         assertEquals(3.5, clock.getCurrentTime());
     }
+
     @Test
-    void shouldNotifyRegisteredListenerWhenTickOccurs() {
+    void shouldNotifyAllRegisteredListenersOnEveryTick() {
 
         // Arrange
-        SimulationClock clock = new SimulationClock();
-
-        TickListener listener = mock(TickListener.class);
-
-        clock.addListener(listener);
-
-        // Act
-        clock.tick(0.5);
-
-        // Assert
-        verify(listener).tick(0.5);
-    }
-    @Test
-    void shouldNotifyAllRegisteredListeners() {
-
-        // Arrange
-        SimulationClock clock = new SimulationClock();
-
         TickListener first = mock(TickListener.class);
         TickListener second = mock(TickListener.class);
 
@@ -75,31 +55,27 @@ public class SimulationClockTest {
 
         // Act
         clock.tick(0.5);
+        clock.tick(1.0);
+        clock.tick(2.0);
 
         // Assert
-        verify(first).tick(0.5);
-        verify(second).tick(0.5);
+        InOrder firstNotifications = inOrder(first);
+
+        firstNotifications.verify(first).tick(0.5);
+        firstNotifications.verify(first).tick(1.0);
+        firstNotifications.verify(first).tick(2.0);
+
+        InOrder secondNotifications = inOrder(second);
+
+        secondNotifications.verify(second).tick(0.5);
+        secondNotifications.verify(second).tick(1.0);
+        secondNotifications.verify(second).tick(2.0);
+
+        verifyNoMoreInteractions(first, second);
+
+        assertEquals(3.5, clock.getCurrentTime());
     }
-    @Test
-    void shouldNotifyListenerOnEveryTick() {
 
-        // Arrange
-        SimulationClock clock = new SimulationClock();
-
-        TickListener listener = mock(TickListener.class);
-
-        clock.addListener(listener);
-
-        // Act
-        clock.tick(0.5);
-        clock.tick(0.5);
-        clock.tick(0.5);
-
-        // Assert
-        verify(listener, times(3)).tick(0.5);
-
-        assertEquals(1.5, clock.getCurrentTime());
-    }
     @ParameterizedTest
     @ValueSource(doubles = {
             -1.0,
@@ -108,10 +84,12 @@ public class SimulationClockTest {
             Double.POSITIVE_INFINITY,
             Double.NEGATIVE_INFINITY
     })
-    void shouldRejectInvalidTickDuration(double duration) {
+    void shouldRejectInvalidTickWithoutChangingState(
+            double duration
+    ) {
 
         // Arrange
-        SimulationClock clock = new SimulationClock();
+        clock.tick(1.0);
 
         TickListener listener = mock(TickListener.class);
 
@@ -123,16 +101,15 @@ public class SimulationClockTest {
                 () -> clock.tick(duration)
         );
 
-        assertEquals(0.0, clock.getCurrentTime());
+        assertEquals(1.0, clock.getCurrentTime());
 
         verifyNoInteractions(listener);
     }
+
     @Test
     void shouldRejectDuplicateListenerRegistration() {
 
         // Arrange
-        SimulationClock clock = new SimulationClock();
-
         TickListener listener = mock(TickListener.class);
 
         clock.addListener(listener);
@@ -145,6 +122,23 @@ public class SimulationClockTest {
 
         clock.tick(0.5);
 
-        verify(listener, times(1)).tick(0.5);
+        verify(listener).tick(0.5);
+        verifyNoMoreInteractions(listener);
+
+        assertEquals(0.5, clock.getCurrentTime());
+    }
+
+    @Test
+    void shouldRejectNullListenerRegistration() {
+
+        // Act & Assert
+        assertThrows(
+                NullPointerException.class,
+                () -> clock.addListener(null)
+        );
+
+        clock.tick(0.5);
+
+        assertEquals(0.5, clock.getCurrentTime());
     }
 }
