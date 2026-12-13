@@ -27,24 +27,22 @@ configurations {
 
 dependencies {
     implementation 'io.github.jason-lang:jason-interpreter:3.3.0'
-    testImplementation platform('io.cucumber:cucumber-bom:7.20.1')
-    testImplementation 'io.cucumber:cucumber-java'
-    testImplementation 'io.cucumber:cucumber-junit-platform-engine'
-    testImplementation 'org.awaitility:awaitility:4.2.2'
 
+    // JUnit
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
-    testImplementation 'org.junit.platform:junit-platform-suite'
-    testImplementation 'org.mockito:mockito-core:5.18.0'
-    testImplementation 'org.mockito:mockito-junit-jupiter:5.18.0'
-
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    // Mockito
+    testImplementation 'org.mockito:mockito-core:5.18.0'
 
     mockitoAgent('org.mockito:mockito-core:5.18.0') {
         transitive = false
     }
 
-    // to use locally installed jars:
+    // Asynchronous integration testing
+    testImplementation 'org.awaitility:awaitility:4.2.2'
+
     implementation fileTree(dir: 'lib', include: '*.jar')
 }
 
