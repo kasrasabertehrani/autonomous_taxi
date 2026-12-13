@@ -1,0 +1,10 @@
+MAS geographical_navigation_test {
+
+    infrastructure: Local
+
+    agents:
+        taxi taxi_test.asl;
+
+    aslSourcePath:
+        "src/agt";
+}
