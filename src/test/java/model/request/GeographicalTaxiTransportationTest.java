@@ -455,4 +455,121 @@ class GeographicalTaxiTransportationTest {
                 afterPickup.transportation().currentRequest()
         );
     }
+    @Test
+    void shouldBeAvailableWhenCreated() {
+
+        Taxi taxi = new Taxi(A);
+
+        assertTrue(taxi.isAvailable());
+        assertFalse(taxi.hasPassenger());
+        assertTrue(taxi.getCurrentRequest().isEmpty());
+        assertTrue(taxi.getLastCompletedRequestId().isEmpty());
+    }
+    @Test
+    void shouldRejectRequestWhenAlreadyCommitted() {
+
+        // Arrange
+        Taxi taxi = new Taxi(A);
+
+        GeographicalTransportationRequest firstRequest =
+                new GeographicalTransportationRequest(
+                        new RequestId("request-1"),
+                        B,
+                        C
+                );
+
+        GeographicalTransportationRequest secondRequest =
+                new GeographicalTransportationRequest(
+                        new RequestId("request-2"),
+                        A,
+                        B
+                );
+
+        assertTrue(taxi.acceptRequest(firstRequest));
+
+        // Act
+        boolean result = taxi.acceptRequest(secondRequest);
+
+        // Assert
+        assertFalse(result);
+        assertEquals(
+                Optional.of(firstRequest),
+                taxi.getCurrentRequest()
+        );
+
+        assertFalse(taxi.isAvailable());
+        assertFalse(taxi.hasPassenger());
+    }
+    @Test
+    void shouldRejectNullRequestWithoutChangingState() {
+
+        // Arrange
+        Taxi taxi = new Taxi(A);
+
+        // Act & Assert
+        assertThrows(
+                NullPointerException.class,
+                () -> taxi.acceptRequest(null)
+        );
+
+        assertTrue(taxi.getCurrentRequest().isEmpty());
+        assertTrue(taxi.isAvailable());
+        assertFalse(taxi.hasPassenger());
+    }
+    @Test
+    void shouldRecordMostRecentlyCompletedRequest() {
+
+        // Arrange
+        Taxi taxi = new Taxi(A, 10.0);
+
+        GeographicalTransportationRequest firstRequest =
+                new GeographicalTransportationRequest(
+                        new RequestId("request-1"),
+                        A,
+                        B
+                );
+
+        GeographicalTransportationRequest secondRequest =
+                new GeographicalTransportationRequest(
+                        new RequestId("request-2"),
+                        B,
+                        C
+                );
+
+        assertTrue(taxi.acceptRequest(firstRequest));
+        assertTrue(taxi.pickup());
+
+        assertTrue(taxi.startMovement(
+                new Movement(A, B, 100.0, 0.0)
+        ));
+
+        assertTrue(taxi.advanceMovement(10.0));
+        assertTrue(taxi.dropOff());
+
+        assertEquals(
+                Optional.of(firstRequest.requestId()),
+                taxi.getLastCompletedRequestId()
+        );
+
+        // Act
+        assertTrue(taxi.acceptRequest(secondRequest));
+        assertTrue(taxi.pickup());
+
+        assertTrue(taxi.startMovement(
+                new Movement(B, C, 100.0, 0.0)
+        ));
+
+        assertTrue(taxi.advanceMovement(10.0));
+        assertTrue(taxi.dropOff());
+
+        // Assert
+        assertEquals(
+                Optional.of(secondRequest.requestId()),
+                taxi.getLastCompletedRequestId()
+        );
+
+        assertTrue(taxi.isAvailable());
+        assertTrue(taxi.getCurrentRequest().isEmpty());
+        assertFalse(taxi.hasPassenger());
+    }
 }

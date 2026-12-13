@@ -45,13 +45,15 @@ public final class TransportationPerceptTranslator {
     ) {
         List<Literal> percepts = new ArrayList<>();
 
-        percepts.add(createTaxiStatusPercept(snapshot.status()));
+        percepts.add(
+                createTaxiStatusPercept(snapshot.status())
+        );
 
-        if (snapshot.currentRequest().orElse(null)
-                instanceof GeographicalTransportationRequest request) {
-
-            percepts.add(createCurrentRequestPercept(request));
-        }
+        snapshot.currentRequest().ifPresent(
+                request -> percepts.add(
+                        createCurrentRequestPercept(request)
+                )
+        );
 
         return percepts;
     }

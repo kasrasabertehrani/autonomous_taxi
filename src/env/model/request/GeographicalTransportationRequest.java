@@ -8,7 +8,7 @@ public record GeographicalTransportationRequest(
         RequestId requestId,
         long pickupNodeId,
         long destinationNodeId
-) implements TaxiRequest {
+)  {
 
     public GeographicalTransportationRequest {
         Objects.requireNonNull(requestId);
