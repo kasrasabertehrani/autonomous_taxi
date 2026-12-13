@@ -1,17 +1,21 @@
+
 package controller;
 
-
-
 import application.GeographicalTaxiRequestDispatcher;
+
 import jason.asSemantics.Message;
 import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
 import jason.infra.local.BaseLocalMAS;
 import jason.infra.local.LocalAgArch;
+
 import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
+
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
@@ -20,10 +24,21 @@ import static org.mockito.Mockito.*;
 
 class GeographicalTaxiRequestDispatcherTest {
 
+    private static final long PICKUP = 2400707716L;
+    private static final long DESTINATION = 1455212850L;
+
+    private static final GeographicalTransportationRequest REQUEST =
+            new GeographicalTransportationRequest(
+                    new RequestId("request-1"),
+                    PICKUP,
+                    DESTINATION
+            );
+
     private GeographicalTaxiRequestDispatcher dispatcher;
     private BaseLocalMAS runner;
     private LocalAgArch taxi;
-    private GeographicalTransportationRequest request;
+
+    private MockedStatic<BaseLocalMAS> mockedMAS;
 
     @BeforeEach
     void setUp() {
@@ -33,11 +48,18 @@ class GeographicalTaxiRequestDispatcherTest {
         runner = mock(BaseLocalMAS.class);
         taxi = mock(LocalAgArch.class);
 
-        request = new GeographicalTransportationRequest(
-                new RequestId("request-1"),
-                2400707716L,
-                1455212850L
-        );
+        mockedMAS = mockStatic(BaseLocalMAS.class);
+
+        mockedMAS.when(BaseLocalMAS::getRunner)
+                .thenReturn(runner);
+    }
+
+    @AfterEach
+    void tearDown() {
+
+        if (mockedMAS != null) {
+            mockedMAS.close();
+        }
     }
 
     @Test
@@ -47,60 +69,50 @@ class GeographicalTaxiRequestDispatcherTest {
         when(runner.getAg("taxi")).thenReturn(taxi);
         when(taxi.isRunning()).thenReturn(true);
 
-        try (MockedStatic<BaseLocalMAS> mockedMAS =
-                     mockStatic(BaseLocalMAS.class)) {
+        // Act
+        boolean result = dispatcher.dispatch(REQUEST);
 
-            mockedMAS.when(BaseLocalMAS::getRunner)
-                    .thenReturn(runner);
+        // Assert
+        assertTrue(result);
 
-            // Act
-            boolean result = dispatcher.dispatch(request);
+        ArgumentCaptor<Message> captor =
+                ArgumentCaptor.forClass(Message.class);
 
-            // Assert
-            assertTrue(result);
+        verify(taxi).receiveMsg(captor.capture());
 
-            ArgumentCaptor<Message> captor =
-                    ArgumentCaptor.forClass(Message.class);
+        Message message = captor.getValue();
 
-            verify(taxi).receiveMsg(captor.capture());
+        assertEquals("tell", message.getIlForce());
+        assertEquals("taxi_service", message.getSender());
+        assertEquals("taxi", message.getReceiver());
 
-            Message message = captor.getValue();
+        Literal expectedContent = ASSyntax.createLiteral(
+                "request_transportation",
+                ASSyntax.createString("request-1"),
+                ASSyntax.createNumber(PICKUP),
+                ASSyntax.createNumber(DESTINATION)
+        );
 
-            assertEquals("tell", message.getIlForce());
-            assertEquals("taxi_service", message.getSender());
-            assertEquals("taxi", message.getReceiver());
-
-            Literal expectedContent = ASSyntax.createLiteral(
-                    "request_transportation",
-                    ASSyntax.createString("request-1"),
-                    ASSyntax.createNumber(2400707716L),
-                    ASSyntax.createNumber(1455212850L)
-            );
-
-            assertEquals(
-                    expectedContent,
-                    message.getPropCont()
-            );
-        }
+        assertEquals(
+                expectedContent,
+                message.getPropCont()
+        );
     }
 
     @Test
     void shouldRejectDispatchWhenMASIsUnavailable() {
 
         // Arrange
-        try (MockedStatic<BaseLocalMAS> mockedMAS =
-                     mockStatic(BaseLocalMAS.class)) {
+        mockedMAS.when(BaseLocalMAS::getRunner)
+                .thenReturn(null);
 
-            mockedMAS.when(BaseLocalMAS::getRunner)
-                    .thenReturn(null);
+        // Act
+        boolean result = dispatcher.dispatch(REQUEST);
 
-            // Act
-            boolean result = dispatcher.dispatch(request);
+        // Assert
+        assertFalse(result);
 
-            // Assert
-            assertFalse(result);
-            verifyNoInteractions(taxi);
-        }
+        verifyNoInteractions(runner, taxi);
     }
 
     @Test
@@ -109,19 +121,14 @@ class GeographicalTaxiRequestDispatcherTest {
         // Arrange
         when(runner.getAg("taxi")).thenReturn(null);
 
-        try (MockedStatic<BaseLocalMAS> mockedMAS =
-                     mockStatic(BaseLocalMAS.class)) {
+        // Act
+        boolean result = dispatcher.dispatch(REQUEST);
 
-            mockedMAS.when(BaseLocalMAS::getRunner)
-                    .thenReturn(runner);
+        // Assert
+        assertFalse(result);
 
-            // Act
-            boolean result = dispatcher.dispatch(request);
-
-            // Assert
-            assertFalse(result);
-            verifyNoInteractions(taxi);
-        }
+        verify(runner).getAg("taxi");
+        verifyNoInteractions(taxi);
     }
 
     @Test
@@ -131,20 +138,15 @@ class GeographicalTaxiRequestDispatcherTest {
         when(runner.getAg("taxi")).thenReturn(taxi);
         when(taxi.isRunning()).thenReturn(false);
 
-        try (MockedStatic<BaseLocalMAS> mockedMAS =
-                     mockStatic(BaseLocalMAS.class)) {
+        // Act
+        boolean result = dispatcher.dispatch(REQUEST);
 
-            mockedMAS.when(BaseLocalMAS::getRunner)
-                    .thenReturn(runner);
+        // Assert
+        assertFalse(result);
 
-            // Act
-            boolean result = dispatcher.dispatch(request);
+        verify(taxi).isRunning();
 
-            // Assert
-            assertFalse(result);
-
-            verify(taxi, never())
-                    .receiveMsg(any(Message.class));
-        }
+        verify(taxi, never())
+                .receiveMsg(any(Message.class));
     }
 }
