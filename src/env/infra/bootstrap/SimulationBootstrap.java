@@ -9,6 +9,7 @@ import infra.SimulationScheduler;
 import model.city.AStar;
 import model.city.MapData;
 import model.city.RoadNetwork;
+import model.service.RoadNetworkService;
 import model.taxi.Taxi;
 
 public class SimulationBootstrap {
@@ -53,6 +54,12 @@ public class SimulationBootstrap {
 
         AStar aStar = new AStar(roadNetwork);
 
+        RoadNetworkService roadNetworkService =
+                new RoadNetworkService(
+                        roadNetwork,
+                        aStar
+                );
+
         // 5. Construct application services
 
 
@@ -64,9 +71,8 @@ public class SimulationBootstrap {
 
         GeographicalTaxiRequestService requestService =
                 new GeographicalTaxiRequestService(
-                        roadNetwork,
+                        roadNetworkService,
                         taxi,
-                        aStar,
                         new JasonTaxiRequestDispatcher()
                 );
 

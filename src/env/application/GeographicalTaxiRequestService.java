@@ -1,74 +1,70 @@
 package application;
 
-import model.city.AStar;
-import model.city.RoadNetwork;
+
 import model.request.GeographicalTransportationRequest;
+import model.service.RoadNetworkService;
 import model.taxi.Taxi;
+import model.taxi.TaxiSnapshot;
+import model.taxi.TaxiStatus;
 
 public class GeographicalTaxiRequestService {
 
-    private final RoadNetwork roadNetwork;
+    private final RoadNetworkService roadNetworkService;
     private final Taxi taxi;
-    private final AStar aStar;
     private final GeographicalTaxiRequestDispatcher dispatcher;
 
     public GeographicalTaxiRequestService(
-            RoadNetwork roadNetwork,
+            RoadNetworkService roadNetworkService,
             Taxi taxi,
-            AStar aStar,
             GeographicalTaxiRequestDispatcher dispatcher
     ) {
-        this.roadNetwork = roadNetwork;
+        this.roadNetworkService = roadNetworkService;
         this.taxi = taxi;
-        this.aStar = aStar;
         this.dispatcher = dispatcher;
     }
 
     public boolean processRequest(
             GeographicalTransportationRequest request
     ) {
+        synchronized (taxi) {
 
-        if (!hasValidNodes(request)) {
-            return false;
+            TaxiSnapshot snapshot = taxi.getSnapshot();
+
+            if (!canReceiveRequests(snapshot)) {
+                return false;
+            }
+
+            if (!roadNetworkService.isRequestFeasible(
+                    snapshot.position().currentNodeId(),
+                    request
+            )) {
+                return false;
+            }
+
+            return dispatcher.dispatch(request);
         }
-
-        return dispatcher.dispatch(request);
     }
 
     public boolean acceptRequest(
             GeographicalTransportationRequest request
     ) {
+        synchronized (taxi) {
 
-        if (taxi.isMoving()) {
-            return false;
+            if (!roadNetworkService.isRequestFeasible(
+                    taxi.getCurrentNode(),
+                    request
+            )) {
+                return false;
+            }
+
+            return taxi.acceptRequest(request);
         }
-
-        if (!hasValidNodes(request)) {
-            return false;
-        }
-
-        if (aStar.findPath(
-                taxi.getCurrentNode(),
-                request.pickupNodeId()
-        ).isEmpty()) {
-            return false;
-        }
-
-        if (aStar.findPath(
-                request.pickupNodeId(),
-                request.destinationNodeId()
-        ).isEmpty()) {
-            return false;
-        }
-
-        return taxi.acceptRequest(request);
     }
 
-    private boolean hasValidNodes(
-            GeographicalTransportationRequest request
-    ) {
+    private boolean canReceiveRequests(TaxiSnapshot snapshot) {
 
-        return roadNetwork.getNode(request.pickupNodeId()) != null
-                && roadNetwork.getNode(request.destinationNodeId()) != null;
+        return snapshot.transportation().status()
+                == TaxiStatus.AVAILABLE
+                && snapshot.position().activeMovement().isEmpty();
     }
 }

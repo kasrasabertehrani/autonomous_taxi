@@ -1,21 +1,17 @@
-
 package application;
 
-import model.city.AStar;
-import model.city.Node;
-import model.city.RoadNetwork;
+
 import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
+import model.service.RoadNetworkService;
+import model.taxi.Movement;
 import model.taxi.Taxi;
+import model.taxi.TaxiSnapshot;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import java.util.Map;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -33,37 +29,32 @@ class GeographicalTaxiRequestServiceTest {
                     C
             );
 
+    private static final GeographicalTransportationRequest SECOND_REQUEST =
+            new GeographicalTransportationRequest(
+                    new RequestId("request-2"),
+                    A,
+                    B
+            );
+
     private Taxi taxi;
-    private AStar aStar;
+    private RoadNetworkService roadNetworkService;
     private GeographicalTaxiRequestDispatcher dispatcher;
     private GeographicalTaxiRequestService service;
 
     @BeforeEach
     void setUp() {
 
-        RoadNetwork roadNetwork = new RoadNetwork(
-                Map.of(
-                        A, new Node(A, 44.0, 12.0),
-                        B, new Node(B, 44.0, 12.001),
-                        C, new Node(C, 44.0, 12.002)
-                )
-        );
-
-        roadNetwork.addEdge(A, B, 100.0);
-        roadNetwork.addEdge(B, C, 100.0);
-
         taxi = new Taxi(A);
 
-        aStar = mock(AStar.class);
+        roadNetworkService =
+                mock(RoadNetworkService.class);
 
-        dispatcher = mock(
-                GeographicalTaxiRequestDispatcher.class
-        );
+        dispatcher =
+                mock(GeographicalTaxiRequestDispatcher.class);
 
         service = new GeographicalTaxiRequestService(
-                roadNetwork,
+                roadNetworkService,
                 taxi,
-                aStar,
                 dispatcher
         );
     }
@@ -75,8 +66,13 @@ class GeographicalTaxiRequestServiceTest {
     ) {
 
         // Arrange
+        when(roadNetworkService.isRequestFeasible(A, REQUEST))
+                .thenReturn(true);
+
         when(dispatcher.dispatch(REQUEST))
                 .thenReturn(dispatchResult);
+
+        TaxiSnapshot originalSnapshot = taxi.getSnapshot();
 
         // Act
         boolean result = service.processRequest(REQUEST);
@@ -84,78 +80,121 @@ class GeographicalTaxiRequestServiceTest {
         // Assert
         assertEquals(dispatchResult, result);
 
-        verify(dispatcher).dispatch(REQUEST);
-        verifyNoInteractions(aStar);
+        verify(roadNetworkService)
+                .isRequestFeasible(A, REQUEST);
 
-        assertTrue(taxi.isAvailable());
-        assertTrue(taxi.getCurrentRequest().isEmpty());
-        assertFalse(taxi.hasPassenger());
-        assertFalse(taxi.isMoving());
+        verify(dispatcher).dispatch(REQUEST);
+
+        assertEquals(originalSnapshot, taxi.getSnapshot());
     }
 
-    @ParameterizedTest
-    @CsvSource({
-            "999, 3",
-            "2, 999",
-            "999, 998"
-    })
-    void shouldRejectSubmissionWithUnknownNode(
-            long pickup,
-            long destination
-    ) {
+    @Test
+    void shouldRejectGeographicallyInfeasibleRequest() {
 
         // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        pickup,
-                        destination
-                );
+        when(roadNetworkService.isRequestFeasible(A, REQUEST))
+                .thenReturn(false);
+
+        TaxiSnapshot originalSnapshot = taxi.getSnapshot();
 
         // Act
-        boolean result = service.processRequest(request);
+        boolean result = service.processRequest(REQUEST);
 
         // Assert
         assertFalse(result);
 
-        verifyNoInteractions(dispatcher);
-        verifyNoInteractions(aStar);
+        verify(roadNetworkService)
+                .isRequestFeasible(A, REQUEST);
 
-        assertTrue(taxi.getCurrentRequest().isEmpty());
-        assertTrue(taxi.isAvailable());
+        verifyNoInteractions(dispatcher);
+
+        assertEquals(originalSnapshot, taxi.getSnapshot());
     }
 
     @Test
-    void shouldDispatchNewRequestWithoutChangingExistingCommitment() {
+    void shouldRejectRequestWhileTaxiIsMoving() {
+
+        // Arrange
+        assertTrue(taxi.startMovement(
+                new Movement(A, B, 100.0, 0.0)
+        ));
+
+        assertTrue(taxi.isAvailable());
+
+        TaxiSnapshot originalSnapshot = taxi.getSnapshot();
+
+        // Act
+        boolean result = service.processRequest(REQUEST);
+
+        // Assert
+        assertFalse(result);
+
+        verifyNoInteractions(roadNetworkService, dispatcher);
+
+        assertEquals(originalSnapshot, taxi.getSnapshot());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldRejectRequestWhileTaxiIsCommitted(
+            boolean moving
+    ) {
 
         // Arrange
         assertTrue(taxi.acceptRequest(REQUEST));
 
-        GeographicalTransportationRequest newRequest =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-2"),
-                        A,
-                        B
-                );
+        if (moving) {
+            assertTrue(taxi.startMovement(
+                    new Movement(A, B, 100.0, 0.0)
+            ));
+        }
 
-        when(dispatcher.dispatch(newRequest))
-                .thenReturn(true);
+        TaxiSnapshot originalSnapshot = taxi.getSnapshot();
 
         // Act
-        boolean result = service.processRequest(newRequest);
+        boolean result = service.processRequest(SECOND_REQUEST);
 
         // Assert
-        assertTrue(result);
+        assertFalse(result);
 
-        verify(dispatcher).dispatch(newRequest);
-        verifyNoInteractions(aStar);
+        verifyNoInteractions(roadNetworkService, dispatcher);
 
-        assertEquals(
-                Optional.of(REQUEST),
-                taxi.getCurrentRequest()
-        );
+        assertEquals(originalSnapshot, taxi.getSnapshot());
+    }
 
-        assertFalse(taxi.isAvailable());
-        assertFalse(taxi.hasPassenger());
+    @Test
+    void shouldDispatchMultipleFeasibleRequestsWithoutCommitting() {
+
+        // Arrange
+        when(roadNetworkService.isRequestFeasible(A, REQUEST))
+                .thenReturn(true);
+
+        when(roadNetworkService.isRequestFeasible(A, SECOND_REQUEST))
+                .thenReturn(true);
+
+        when(dispatcher.dispatch(REQUEST))
+                .thenReturn(true);
+
+        when(dispatcher.dispatch(SECOND_REQUEST))
+                .thenReturn(true);
+
+        TaxiSnapshot originalSnapshot = taxi.getSnapshot();
+
+        // Act
+        assertTrue(service.processRequest(REQUEST));
+        assertTrue(service.processRequest(SECOND_REQUEST));
+
+        // Assert
+        verify(roadNetworkService)
+                .isRequestFeasible(A, REQUEST);
+
+        verify(roadNetworkService)
+                .isRequestFeasible(A, SECOND_REQUEST);
+
+        verify(dispatcher).dispatch(REQUEST);
+        verify(dispatcher).dispatch(SECOND_REQUEST);
+
+        assertEquals(originalSnapshot, taxi.getSnapshot());
+        assertTrue(taxi.isAvailable());
     }
 }
