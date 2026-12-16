@@ -5,12 +5,14 @@ import application.*;
 import infra.controller.JasonTaxiRequestDispatcher;
 import infra.OsmMapDataSource;
 import infra.SimulationScheduler;
+import infra.view.SimulationWindow;
 
 import model.city.AStar;
-import model.city.MapData;
 import model.city.RoadNetwork;
 import model.service.RoadNetworkService;
 import model.taxi.Taxi;
+
+import java.util.Optional;
 
 public class SimulationBootstrap {
 
@@ -21,7 +23,39 @@ public class SimulationBootstrap {
             long tickIntervalMillis
     ) throws Exception {
 
-       
+        return initialize(
+                mapResource,
+                initialNodeId,
+                taxiSpeed,
+                tickIntervalMillis,
+                Optional.empty()
+        );
+    }
+
+    public SimulationRuntime initializeWithView(
+            String mapResource,
+            long initialNodeId,
+            double taxiSpeed,
+            long tickIntervalMillis,
+            Runnable onUserClose
+    ) throws Exception {
+
+        return initialize(
+                mapResource,
+                initialNodeId,
+                taxiSpeed,
+                tickIntervalMillis,
+                Optional.of(onUserClose)
+        );
+    }
+
+    private SimulationRuntime initialize(
+            String mapResource,
+            long initialNodeId,
+            double taxiSpeed,
+            long tickIntervalMillis,
+            Optional<Runnable> onUserClose
+    ) throws Exception {
 
         // 1. Construct road network
 
@@ -33,8 +67,7 @@ public class SimulationBootstrap {
         RoadNetwork roadNetwork =
                 roadNetworkBuilder.build();
 
-
-        // 3. Validate initial position
+        // 2. Validate initial position
 
         if (roadNetwork.getNode(initialNodeId) == null) {
             throw new IllegalArgumentException(
@@ -43,7 +76,7 @@ public class SimulationBootstrap {
             );
         }
 
-        // 4. Construct domain objects
+        // 3. Construct domain objects and services
 
         Taxi taxi = new Taxi(
                 initialNodeId,
@@ -58,8 +91,7 @@ public class SimulationBootstrap {
                         aStar
                 );
 
-        // 5. Construct application services
-
+        // 4. Construct application services
 
         TaxiMovementService movementService =
                 new TaxiMovementService(
@@ -74,14 +106,13 @@ public class SimulationBootstrap {
                         new JasonTaxiRequestDispatcher()
                 );
 
-        // 6. Initialize the simulation clock
+        // 5. Initialize simulation clock
 
-        SimulationClock clock =
-                new SimulationClock();
+        SimulationClock clock = new SimulationClock();
 
         clock.addListener(movementService);
 
-        // 7. Construct the scheduler
+        // 6. Construct scheduler
 
         SimulationScheduler scheduler =
                 new SimulationScheduler(
@@ -89,16 +120,60 @@ public class SimulationBootstrap {
                         tickIntervalMillis
                 );
 
-        // 8. Return the assembled simulation
+        // 7. Configure optional view
 
-        return new SimulationRuntime(
-                roadNetwork,
-                taxi,
-                aStar,
-                movementService,
-                requestService,
-                clock,
-                scheduler
-        );
+        Optional<SimulationWindow> window =
+                Optional.empty();
+
+        try {
+
+            window = onUserClose.map(
+                    callback -> SimulationWindow.create(
+                            roadNetwork,
+                            taxi,
+                            callback
+                    )
+            );
+
+            window.ifPresent(
+                    view -> clock.addListener(
+                            elapsedSeconds ->
+                                    view.requestRepaint()
+                    )
+            );
+
+            // 8. Return assembled simulation
+
+            return new SimulationRuntime(
+                    roadNetwork,
+                    taxi,
+                    aStar,
+                    movementService,
+                    requestService,
+                    clock,
+                    scheduler,
+                    window
+            );
+
+        } catch (RuntimeException | Error e) {
+
+            try {
+                scheduler.close();
+            } catch (RuntimeException | Error cleanupFailure) {
+                if (cleanupFailure != e) {
+                    e.addSuppressed(cleanupFailure);
+                }
+            }
+
+            try {
+                window.ifPresent(SimulationWindow::close);
+            } catch (RuntimeException | Error cleanupFailure) {
+                if (cleanupFailure != e) {
+                    e.addSuppressed(cleanupFailure);
+                }
+            }
+
+            throw e;
+        }
     }
 }

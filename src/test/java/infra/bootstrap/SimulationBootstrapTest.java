@@ -2,10 +2,15 @@ package infra.bootstrap;
 
 
 
+import infra.view.SimulationWindow;
+import model.city.RoadNetwork;
 import model.taxi.Movement;
+import model.taxi.Taxi;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 class SimulationBootstrapTest {
 
@@ -120,4 +125,118 @@ class SimulationBootstrapTest {
                 TICK_INTERVAL
         );
     }
+
+    @Test
+    void shouldInitializeWithoutCreatingWindow()
+            throws Exception {
+
+        try (MockedStatic<SimulationWindow> windowFactory =
+                     mockStatic(SimulationWindow.class)) {
+
+            try (SimulationRuntime runtime = initialize()) {
+
+                // Assert
+                windowFactory.verifyNoInteractions();
+
+                assertEquals(
+                        0.0,
+                        runtime.clock().getCurrentTime(),
+                        0.000001
+                );
+            }
+        }
+    }
+    @Test
+    void shouldWireWindowToSimulationClock()
+            throws Exception {
+
+        // Arrange
+        SimulationWindow window =
+                mock(SimulationWindow.class);
+
+        Runnable onUserClose = () -> {};
+
+        try (MockedStatic<SimulationWindow> windowFactory =
+                     mockStatic(SimulationWindow.class)) {
+
+            windowFactory.when(
+                    () -> SimulationWindow.create(
+                            any(RoadNetwork.class),
+                            any(Taxi.class),
+                            same(onUserClose)
+                    )
+            ).thenReturn(window);
+
+            try (SimulationRuntime runtime =
+                         bootstrap.initializeWithView(
+                                 MAP_RESOURCE,
+                                 INITIAL_NODE,
+                                 TAXI_SPEED,
+                                 TICK_INTERVAL,
+                                 onUserClose
+                         )) {
+
+                // Verify correct dependency construction
+                windowFactory.verify(
+                        () -> SimulationWindow.create(
+                                runtime.roadNetwork(),
+                                runtime.taxi(),
+                                onUserClose
+                        )
+                );
+
+                // Initialization must not show the window
+                verifyNoInteractions(window);
+
+                // Act
+                runtime.clock().tick(0.5);
+
+                // Assert
+                verify(window).requestRepaint();
+                verify(window, never()).show();
+            }
+
+            verify(window).close();
+        }
+    }
+
+    @Test
+    void shouldPropagateWindowCreationFailure() {
+
+        // Arrange
+        Runnable onUserClose = () -> {};
+
+        RuntimeException failure =
+                new IllegalStateException(
+                        "Window initialization failed"
+                );
+
+        try (MockedStatic<SimulationWindow> windowFactory =
+                     mockStatic(SimulationWindow.class)) {
+
+            windowFactory.when(
+                    () -> SimulationWindow.create(
+                            any(RoadNetwork.class),
+                            any(Taxi.class),
+                            same(onUserClose)
+                    )
+            ).thenThrow(failure);
+
+            // Act
+            RuntimeException actualFailure = assertThrows(
+                    RuntimeException.class,
+                    () -> bootstrap.initializeWithView(
+                            MAP_RESOURCE,
+                            INITIAL_NODE,
+                            TAXI_SPEED,
+                            TICK_INTERVAL,
+                            onUserClose
+                    )
+            );
+
+            // Assert
+            assertSame(failure, actualFailure);
+        }
+    }
+
 }

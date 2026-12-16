@@ -35,14 +35,16 @@ public class GeographicalTaxiEnvironment extends Environment {
 
         try {
 
-            runtime = new SimulationBootstrap().initialize(
-                    "/filtered_map.osm",
-                    9168219141L,
-                    10.0,
-                    50
-            );
+            runtime = new SimulationBootstrap()
+                    .initializeWithView(
+                            "/filtered_map.osm",
+                            9168219141L,
+                            10.0,
+                            50,
+                            () -> {}
+                    );
 
-            runtime.startWithView(() -> {});
+            runtime.start();
 
         } catch (Exception e) {
 
