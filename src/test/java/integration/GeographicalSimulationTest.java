@@ -7,7 +7,9 @@ import application.TaxiMovementService;
 
 import infra.OsmMapDataSource;
 
+import model.city.AStar;
 import model.city.RoadNetwork;
+import model.service.RoadNetworkService;
 import model.taxi.Movement;
 import model.taxi.Taxi;
 import model.taxi.TaxiPositionSnapshot;
@@ -46,8 +48,17 @@ class GeographicalSimulationTest {
 
         Taxi taxi = new Taxi(A, TAXI_SPEED);
 
+        RoadNetworkService roadNetworkService =
+                new RoadNetworkService(
+                        roadNetwork,
+                        new AStar(roadNetwork)
+                );
+
         TaxiMovementService movementService =
-                new TaxiMovementService(roadNetwork, taxi);
+                new TaxiMovementService(
+                        roadNetworkService,
+                        taxi
+                );
 
         SimulationClock clock = new SimulationClock();
 

@@ -3,10 +3,12 @@ package model.service;
 
 
 import model.city.AStar;
+import model.city.Edge;
 import model.city.RoadNetwork;
 import model.request.GeographicalTransportationRequest;
 
 import java.util.Objects;
+import java.util.Optional;
 
 public final class RoadNetworkService {
 
@@ -38,5 +40,12 @@ public final class RoadNetworkService {
 
         return !aStar.findPath(taxiPosition, pickup).isEmpty()
                 && !aStar.findPath(pickup, destination).isEmpty();
+    }
+    public Optional<Double> findDirectDistance(
+            long fromNodeId,
+            long toNodeId
+    ) {
+        return roadNetwork.findEdge(fromNodeId, toNodeId)
+                .map(Edge::cost);
     }
 }

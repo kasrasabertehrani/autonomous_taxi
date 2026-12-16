@@ -1,57 +1,57 @@
 package application;
 
-import model.city.Edge;
-import model.city.RoadNetwork;
+
+import model.service.RoadNetworkService;
 import model.taxi.Movement;
 import model.taxi.Taxi;
-
-import java.util.Optional;
-
 
 import java.util.Objects;
 import java.util.Optional;
 
 public class TaxiMovementService implements TickListener {
 
-    private final RoadNetwork roadNetwork;
+    private final RoadNetworkService roadNetworkService;
     private final Taxi taxi;
 
     public TaxiMovementService(
-            RoadNetwork roadNetwork,
+            RoadNetworkService roadNetworkService,
             Taxi taxi
     ) {
-        this.roadNetwork = Objects.requireNonNull(roadNetwork);
+        this.roadNetworkService =
+                Objects.requireNonNull(roadNetworkService);
+
         this.taxi = Objects.requireNonNull(taxi);
     }
 
-    public synchronized boolean startMovement(
-            long destinationNodeId
-    ) {
+    public boolean startMovement(long destinationNodeId) {
 
-        long currentNodeId = taxi.getCurrentNode();
+        synchronized (taxi) {
 
-        Optional<Edge> connectingEdge = roadNetwork.findEdge(
-                currentNodeId,
-                destinationNodeId
-        );
+            long currentNodeId = taxi.getCurrentNode();
 
-        if (connectingEdge.isEmpty()) {
-            return false;
+            Optional<Double> distance =
+                    roadNetworkService.findDirectDistance(
+                            currentNodeId,
+                            destinationNodeId
+                    );
+
+            if (distance.isEmpty()) {
+                return false;
+            }
+
+            Movement movement = new Movement(
+                    currentNodeId,
+                    destinationNodeId,
+                    distance.get(),
+                    0.0
+            );
+
+            return taxi.startMovement(movement);
         }
-
-        Movement movement = new Movement(
-                currentNodeId,
-                destinationNodeId,
-                connectingEdge.get().cost(),
-                0.0
-        );
-
-        return taxi.startMovement(movement);
     }
 
     @Override
-    public synchronized void tick(double elapsedSeconds) {
-
+    public void tick(double elapsedSeconds) {
         taxi.advanceMovement(elapsedSeconds);
     }
 }

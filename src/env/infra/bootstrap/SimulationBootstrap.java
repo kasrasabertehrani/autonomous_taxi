@@ -65,7 +65,7 @@ public class SimulationBootstrap {
 
         TaxiMovementService movementService =
                 new TaxiMovementService(
-                        roadNetwork,
+                        roadNetworkService,
                         taxi
                 );
 
