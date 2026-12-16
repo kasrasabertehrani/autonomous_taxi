@@ -1,11 +1,8 @@
-package model.request;
+package model.taxi;
 
-import model.taxi.Movement;
-import model.taxi.Taxi;
-import model.taxi.TaxiPositionSnapshot;
-import model.taxi.TaxiSnapshot;
-import model.taxi.TaxiStatus;
-import model.taxi.TaxiTransportationSnapshot;
+import model.request.GeographicalTransportationRequest;
+import model.request.RequestId;
+
 
 import org.junit.jupiter.api.Test;
 
@@ -452,6 +449,29 @@ class GeographicalTaxiTransportationTest {
         assertTrue(taxi.isAvailable());
         assertTrue(taxi.getCurrentRequest().isEmpty());
         assertFalse(taxi.hasPassenger());
+    }
+    @Test
+    void shouldRejectRequestWhileMoving() {
+        // Arrange
+        Taxi taxi = new Taxi(A);
+
+        Movement movement =
+                new Movement(A, B, MOVEMENT_DISTANCE, 0.0);
+
+        assertTrue(taxi.startMovement(movement));
+
+        // Act
+        boolean result = taxi.acceptRequest(REQUEST);
+
+        // Assert
+        assertFalse(result);
+        assertTrue(taxi.isMoving());
+        assertTrue(taxi.getCurrentRequest().isEmpty());
+
+        assertEquals(
+                Optional.of(movement),
+                taxi.getActiveMovement()
+        );
     }
 
     private void moveTaxi(Taxi taxi, long from, long to) {

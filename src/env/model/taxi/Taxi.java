@@ -112,7 +112,7 @@ public class Taxi {
     ) {
         Objects.requireNonNull(request);
 
-        if (!isAvailable()) {
+        if (!isAvailable() || isMoving()) {
             return false;
         }
 
