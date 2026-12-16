@@ -21,20 +21,18 @@ public class SimulationBootstrap {
             long tickIntervalMillis
     ) throws Exception {
 
-        // 1. Load geographical data
+       
 
-        var dataSource =
-                new OsmMapDataSource(mapResource);
+        // 1. Construct road network
 
-        MapLoader mapLoader =
-                new MapLoader(dataSource);
-
-        MapData mapData = mapLoader.load();
-
-        // 2. Construct geographical infrastructure
+        RoadNetworkBuilder roadNetworkBuilder =
+                new RoadNetworkBuilder(
+                        new OsmMapDataSource(mapResource)
+                );
 
         RoadNetwork roadNetwork =
-                new RoadNetworkBuilder().build(mapData);
+                roadNetworkBuilder.build();
+
 
         // 3. Validate initial position
 

@@ -1,10 +1,9 @@
 package integration;
-import application.MapLoader;
+
 import application.RoadNetworkBuilder;
 import infra.OsmMapDataSource;
 
 import model.city.AStar;
-import model.city.MapData;
 import model.city.RoadNetwork;
 
 import org.junit.jupiter.api.Test;
@@ -24,21 +23,21 @@ class AStarIntegrationTest {
             throws Exception {
 
         // Arrange
-        MapLoader mapLoader = new MapLoader(
-                new OsmMapDataSource("/filtered_map.osm")
-        );
+        RoadNetworkBuilder builder =
+                new RoadNetworkBuilder(
+                        new OsmMapDataSource(
+                                "/filtered_map.osm"
+                        )
+                );
 
-        MapData mapData = mapLoader.load();
-
-        RoadNetwork network =
-                new RoadNetworkBuilder().build(mapData);
+        RoadNetwork network = builder.build();
 
         AStar aStar = new AStar(network);
 
         assertTrue(network.findEdge(A, C).isEmpty());
 
         // Act
-        List<Long> path = aStar.findPath( A, C);
+        List<Long> path = aStar.findPath(A, C);
 
         // Assert
         assertEquals(List.of(A, B, C), path);

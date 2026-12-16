@@ -1,6 +1,5 @@
 package integration;
 
-import application.MapLoader;
 import application.RoadNetworkBuilder;
 import application.SimulationClock;
 import application.TaxiMovementService;
@@ -37,14 +36,12 @@ class GeographicalSimulationTest {
             throws Exception {
 
         // Arrange
-        var dataSource =
-                new OsmMapDataSource("/filtered_map.osm");
+        RoadNetworkBuilder builder =
+                new RoadNetworkBuilder(
+                        new OsmMapDataSource("/filtered_map.osm")
+                );
 
-        MapLoader mapLoader = new MapLoader(dataSource);
-
-        RoadNetwork roadNetwork =
-                new RoadNetworkBuilder()
-                        .build(mapLoader.load());
+        RoadNetwork roadNetwork = builder.build();
 
         Taxi taxi = new Taxi(A, TAXI_SPEED);
 
