@@ -7,7 +7,7 @@ import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
 
 
-
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -18,6 +18,8 @@ public class Taxi {
     private boolean passengerOnBoard;
     private RequestId lastCompletedRequestId;
     private Movement activeMovement;
+    private Route activeRoute;
+    private int currentSegmentIndex;
 
     private static final double DEFAULT_SPEED = 10.0;
 
@@ -44,6 +46,7 @@ public class Taxi {
 
         if (!Double.isFinite(elapsedSeconds)
                 || elapsedSeconds < 0) {
+
             throw new IllegalArgumentException(
                     "Invalid elapsed time"
             );
@@ -53,23 +56,66 @@ public class Taxi {
             return false;
         }
 
-        double distance = Math.min(
-                activeMovement.totalDistance(),
-                speed * elapsedSeconds
-        );
+        double availableDistance = speed * elapsedSeconds;
 
-        activeMovement = activeMovement.advance(distance);
+        while (true) {
 
-        if (activeMovement.isCompleted()) {
+            double remainingDistance =
+                    activeMovement.totalDistance()
+                            - activeMovement.distanceTravelled();
+
+            if (availableDistance < remainingDistance) {
+
+                activeMovement =
+                        activeMovement.advance(availableDistance);
+
+                if (!activeMovement.isCompleted()) {
+                    return false;
+                }
+
+                availableDistance = 0.0;
+
+            } else {
+
+                availableDistance -= remainingDistance;
+            }
 
             currentNodeId = activeMovement.toNodeId();
 
-            activeMovement = null;
+            currentSegmentIndex++;
 
-            return true;
+            if (currentSegmentIndex
+                    == activeRoute.segments().size()) {
+
+                activeMovement = null;
+
+                activeRoute = null;
+
+                currentSegmentIndex = 0;
+
+                return true;
+            }
+
+            initializeCurrentMovement();
+        }
+    }
+
+    public synchronized boolean startRoute(Route route) {
+
+        if (route == null
+                || isMoving()
+                || route.startNodeId() != currentNodeId) {
+
+            return false;
         }
 
-        return false;
+        activeRoute = route;
+
+        currentSegmentIndex = 0;
+
+        initializeCurrentMovement();
+
+        return true;
     }
 
     public synchronized TaxiPositionSnapshot getPositionSnapshot() {
@@ -86,25 +132,19 @@ public class Taxi {
 
     public synchronized boolean startMovement(Movement movement) {
 
-        if (movement == null) {
+        if (movement == null
+                || movement.distanceTravelled() != 0.0) {
+
             return false;
         }
 
-        if (isMoving()) {
-            return false;
-        }
+        RouteSegment segment = new RouteSegment(
+                movement.fromNodeId(),
+                movement.toNodeId(),
+                movement.totalDistance()
+        );
 
-        if (movement.fromNodeId() != currentNodeId) {
-            return false;
-        }
-
-        if (movement.distanceTravelled() != 0.0) {
-            return false;
-        }
-
-        this.activeMovement = movement;
-
-        return true;
+        return startRoute(new Route(List.of(segment)));
     }
 
     public synchronized boolean acceptRequest(
@@ -182,6 +222,19 @@ public class Taxi {
         return new TaxiSnapshot(
                 getPositionSnapshot(),
                 getTransportationSnapshot()
+        );
+    }
+
+    private void initializeCurrentMovement() {
+
+        RouteSegment segment =
+                activeRoute.segments().get(currentSegmentIndex);
+
+        activeMovement = new Movement(
+                segment.fromNodeId(),
+                segment.toNodeId(),
+                segment.distance(),
+                0.0
         );
     }
 
