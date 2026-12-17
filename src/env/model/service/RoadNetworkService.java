@@ -7,6 +7,8 @@ import model.city.Edge;
 import model.city.RoadNetwork;
 import model.request.GeographicalTransportationRequest;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -47,5 +49,38 @@ public final class RoadNetworkService {
     ) {
         return roadNetwork.findEdge(fromNodeId, toNodeId)
                 .map(Edge::cost);
+    }
+
+    public Optional<List<Double>> findPathDistances(
+            List<Long> nodeIds
+    ) {
+
+        if (nodeIds == null) {
+            return Optional.empty();
+        }
+
+        List<Long> path = new ArrayList<>(nodeIds);
+
+        if (path.size() < 2 || path.contains(null)) {
+            return Optional.empty();
+        }
+
+        List<Double> distances = new ArrayList<>();
+
+        for (int i = 0; i < path.size() - 1; i++) {
+
+            Optional<Double> distance = findDirectDistance(
+                    path.get(i),
+                    path.get(i + 1)
+            );
+
+            if (distance.isEmpty()) {
+                return Optional.empty();
+            }
+
+            distances.add(distance.get());
+        }
+
+        return Optional.of(List.copyOf(distances));
     }
 }
