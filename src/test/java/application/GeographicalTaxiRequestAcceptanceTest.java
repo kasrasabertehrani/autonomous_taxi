@@ -6,6 +6,7 @@ import model.city.Node;
 import model.city.RoadNetwork;
 import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
+import model.service.RoadNetworkService;
 import model.taxi.Movement;
 import model.taxi.Taxi;
 import model.taxi.TaxiStatus;
@@ -63,10 +64,15 @@ class GeographicalTaxiRequestAcceptanceTest {
                 GeographicalTaxiRequestDispatcher.class
         );
 
+        RoadNetworkService roadNetworkService =
+                new RoadNetworkService(
+                        roadNetwork,
+                        new AStar(roadNetwork)
+                );
+
         service = new GeographicalTaxiRequestService(
-                roadNetwork,
+                roadNetworkService,
                 taxi,
-                new AStar(roadNetwork),
                 dispatcher
         );
     }

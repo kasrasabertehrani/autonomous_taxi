@@ -1,6 +1,5 @@
 package infra.view;
 
-
 import model.city.RoadNetwork;
 import model.taxi.Taxi;
 
@@ -12,22 +11,20 @@ import java.awt.Rectangle;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
+
 public final class SimulationWindow implements AutoCloseable {
 
     private final JFrame frame;
     private final RoadNetworkPanel panel;
 
-    public SimulationWindow(
+    private SimulationWindow(
             RoadNetwork roadNetwork,
             Taxi taxi,
             Runnable onUserClose
     ) {
-
-        if (!SwingUtilities.isEventDispatchThread()) {
-            throw new IllegalStateException(
-                    "Window must be created on the EDT"
-            );
-        }
 
         panel = new RoadNetworkPanel(roadNetwork, taxi);
 
@@ -35,43 +32,67 @@ public final class SimulationWindow implements AutoCloseable {
                 "Autonomous Taxi Simulation"
         );
 
-        frame.setDefaultCloseOperation(
-                JFrame.DISPOSE_ON_CLOSE
-        );
+        try {
+            frame.setDefaultCloseOperation(
+                    JFrame.DISPOSE_ON_CLOSE
+            );
 
-        frame.addWindowListener(new WindowAdapter() {
+            frame.addWindowListener(new WindowAdapter() {
 
-            @Override
-            public void windowClosing(WindowEvent e) {
-                onUserClose.run();
-            }
-        });
+                @Override
+                public void windowClosing(WindowEvent e) {
+                    onUserClose.run();
+                }
+            });
 
-        frame.setContentPane(panel);
+            frame.setContentPane(panel);
 
-        frame.pack();
+            frame.pack();
 
-        Rectangle availableScreen =
-                GraphicsEnvironment
-                        .getLocalGraphicsEnvironment()
-                        .getMaximumWindowBounds();
+            Rectangle availableScreen =
+                    GraphicsEnvironment
+                            .getLocalGraphicsEnvironment()
+                            .getMaximumWindowBounds();
 
-        frame.setSize(
-                Math.min(
-                        frame.getWidth(),
-                        availableScreen.width
-                ),
-                Math.min(
-                        frame.getHeight(),
-                        availableScreen.height
-                )
-        );
+            frame.setSize(
+                    Math.min(
+                            frame.getWidth(),
+                            availableScreen.width
+                    ),
+                    Math.min(
+                            frame.getHeight(),
+                            availableScreen.height
+                    )
+            );
 
-        frame.setLocationRelativeTo(null);
+            frame.setLocationRelativeTo(null);
+
+        } catch (RuntimeException | Error e) {
+            frame.dispose();
+            throw e;
+        }
+    }
+
+    public static SimulationWindow create(
+            RoadNetwork roadNetwork,
+            Taxi taxi,
+            Runnable onUserClose
+    ) {
+        Objects.requireNonNull(onUserClose);
+
+        return onEdt(() -> new SimulationWindow(
+                roadNetwork,
+                taxi,
+                onUserClose
+        ));
     }
 
     public void show() {
-        frame.setVisible(true);
+
+        onEdt(() -> {
+            frame.setVisible(true);
+            return null;
+        });
     }
 
     public void requestRepaint() {
@@ -86,5 +107,17 @@ public final class SimulationWindow implements AutoCloseable {
         } else {
             SwingUtilities.invokeLater(frame::dispose);
         }
+    }
+
+    private static <T> T onEdt(Supplier<T> operation) {
+
+        if (SwingUtilities.isEventDispatchThread()) {
+            return operation.get();
+        }
+
+        return CompletableFuture.supplyAsync(
+                operation,
+                SwingUtilities::invokeLater
+        ).join();
     }
 }

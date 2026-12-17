@@ -3,28 +3,30 @@ package infra.bootstrap;
 import application.GeographicalTaxiRequestService;
 import application.SimulationClock;
 import application.TaxiMovementService;
+
 import infra.SimulationScheduler;
+import infra.view.SimulationWindow;
+
 import model.city.AStar;
 import model.city.RoadNetwork;
 import model.taxi.Taxi;
 
-
-import infra.view.SimulationWindow;
-
-import javax.swing.SwingUtilities;
-import java.lang.reflect.InvocationTargetException;
+import java.util.Objects;
+import java.util.Optional;
 
 public final class SimulationRuntime implements AutoCloseable {
 
     private final RoadNetwork roadNetwork;
     private final Taxi taxi;
-    private  final AStar aStar;
+    private final AStar aStar;
+
     private final TaxiMovementService movementService;
-    private final SimulationClock clock;
-    private final SimulationScheduler scheduler;
     private final GeographicalTaxiRequestService requestService;
 
-    private SimulationWindow window;
+    private final SimulationClock clock;
+    private final SimulationScheduler scheduler;
+
+    private final Optional<SimulationWindow> window;
 
     private boolean started;
     private boolean closed;
@@ -36,16 +38,17 @@ public final class SimulationRuntime implements AutoCloseable {
             TaxiMovementService movementService,
             GeographicalTaxiRequestService requestService,
             SimulationClock clock,
-            SimulationScheduler scheduler
+            SimulationScheduler scheduler,
+            Optional<SimulationWindow> window
     ) {
-
         this.roadNetwork = roadNetwork;
         this.taxi = taxi;
-        this.movementService = movementService;
-        this.clock = clock;
         this.aStar = aStar;
+        this.movementService = movementService;
         this.requestService = requestService;
+        this.clock = clock;
         this.scheduler = scheduler;
+        this.window = Objects.requireNonNull(window);
     }
 
     public RoadNetwork roadNetwork() {
@@ -74,67 +77,47 @@ public final class SimulationRuntime implements AutoCloseable {
 
     public void start() {
 
-        scheduler.start();
+        if (started || closed) {
+            throw new IllegalStateException(
+                    "Simulation cannot be started again"
+            );
+        }
 
-        started = true;
-    }
+        try {
 
-    public void startWithView(Runnable onUserClose)
-            throws InterruptedException,
-            InvocationTargetException {
+            window.ifPresent(SimulationWindow::show);
 
-        Runnable initializeView = () -> {
+            scheduler.start();
 
-            if (started || closed) {
-                throw new IllegalStateException(
-                        "Simulation cannot be initialized again"
-                );
-            }
+            started = true;
+
+        } catch (RuntimeException | Error e) {
 
             try {
-
-                window = new SimulationWindow(
-                        roadNetwork,
-                        taxi,
-                        onUserClose
-                );
-
-                clock.addListener(
-                        elapsedSeconds ->
-                                window.requestRepaint()
-                );
-
-                window.show();
-
-                start();
-
-            } catch (RuntimeException e) {
-
                 close();
-
-                throw e;
+            } catch (RuntimeException | Error cleanupFailure) {
+                if (cleanupFailure != e) {
+                    e.addSuppressed(cleanupFailure);
+                }
             }
-        };
 
-        if (SwingUtilities.isEventDispatchThread()) {
-
-            initializeView.run();
-
-        } else {
-
-            SwingUtilities.invokeAndWait(initializeView);
+            throw e;
         }
     }
 
     @Override
     public void close() {
 
-        scheduler.close();
+        if (closed) {
+            return;
+        }
 
         closed = true;
 
-        if (window != null) {
-            window.close();
+        try {
+            scheduler.close();
+        } finally {
+            window.ifPresent(SimulationWindow::close);
         }
     }
 }

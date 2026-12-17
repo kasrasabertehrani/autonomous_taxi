@@ -5,11 +5,14 @@ import application.*;
 import infra.controller.JasonTaxiRequestDispatcher;
 import infra.OsmMapDataSource;
 import infra.SimulationScheduler;
+import infra.view.SimulationWindow;
 
 import model.city.AStar;
-import model.city.MapData;
 import model.city.RoadNetwork;
+import model.service.RoadNetworkService;
 import model.taxi.Taxi;
+
+import java.util.Optional;
 
 public class SimulationBootstrap {
 
@@ -20,22 +23,51 @@ public class SimulationBootstrap {
             long tickIntervalMillis
     ) throws Exception {
 
-        // 1. Load geographical data
+        return initialize(
+                mapResource,
+                initialNodeId,
+                taxiSpeed,
+                tickIntervalMillis,
+                Optional.empty()
+        );
+    }
 
-        var dataSource =
-                new OsmMapDataSource(mapResource);
+    public SimulationRuntime initializeWithView(
+            String mapResource,
+            long initialNodeId,
+            double taxiSpeed,
+            long tickIntervalMillis,
+            Runnable onUserClose
+    ) throws Exception {
 
-        MapLoader mapLoader =
-                new MapLoader(dataSource);
+        return initialize(
+                mapResource,
+                initialNodeId,
+                taxiSpeed,
+                tickIntervalMillis,
+                Optional.of(onUserClose)
+        );
+    }
 
-        MapData mapData = mapLoader.load();
+    private SimulationRuntime initialize(
+            String mapResource,
+            long initialNodeId,
+            double taxiSpeed,
+            long tickIntervalMillis,
+            Optional<Runnable> onUserClose
+    ) throws Exception {
 
-        // 2. Construct geographical infrastructure
+        // 1. Construct road network
+
+        RoadNetworkBuilder roadNetworkBuilder =
+                new RoadNetworkBuilder(
+                        new OsmMapDataSource(mapResource)
+                );
 
         RoadNetwork roadNetwork =
-                new RoadNetworkBuilder().build(mapData);
+                roadNetworkBuilder.build();
 
-        // 3. Validate initial position
+        // 2. Validate initial position
 
         if (roadNetwork.getNode(initialNodeId) == null) {
             throw new IllegalArgumentException(
@@ -44,7 +76,7 @@ public class SimulationBootstrap {
             );
         }
 
-        // 4. Construct domain objects
+        // 3. Construct domain objects and services
 
         Taxi taxi = new Taxi(
                 initialNodeId,
@@ -53,31 +85,34 @@ public class SimulationBootstrap {
 
         AStar aStar = new AStar(roadNetwork);
 
-        // 5. Construct application services
+        RoadNetworkService roadNetworkService =
+                new RoadNetworkService(
+                        roadNetwork,
+                        aStar
+                );
 
+        // 4. Construct application services
 
         TaxiMovementService movementService =
                 new TaxiMovementService(
-                        roadNetwork,
+                        roadNetworkService,
                         taxi
                 );
 
         GeographicalTaxiRequestService requestService =
                 new GeographicalTaxiRequestService(
-                        roadNetwork,
+                        roadNetworkService,
                         taxi,
-                        aStar,
                         new JasonTaxiRequestDispatcher()
                 );
 
-        // 6. Initialize the simulation clock
+        // 5. Initialize simulation clock
 
-        SimulationClock clock =
-                new SimulationClock();
+        SimulationClock clock = new SimulationClock();
 
         clock.addListener(movementService);
 
-        // 7. Construct the scheduler
+        // 6. Construct scheduler
 
         SimulationScheduler scheduler =
                 new SimulationScheduler(
@@ -85,16 +120,60 @@ public class SimulationBootstrap {
                         tickIntervalMillis
                 );
 
-        // 8. Return the assembled simulation
+        // 7. Configure optional view
 
-        return new SimulationRuntime(
-                roadNetwork,
-                taxi,
-                aStar,
-                movementService,
-                requestService,
-                clock,
-                scheduler
-        );
+        Optional<SimulationWindow> window =
+                Optional.empty();
+
+        try {
+
+            window = onUserClose.map(
+                    callback -> SimulationWindow.create(
+                            roadNetwork,
+                            taxi,
+                            callback
+                    )
+            );
+
+            window.ifPresent(
+                    view -> clock.addListener(
+                            elapsedSeconds ->
+                                    view.requestRepaint()
+                    )
+            );
+
+            // 8. Return assembled simulation
+
+            return new SimulationRuntime(
+                    roadNetwork,
+                    taxi,
+                    aStar,
+                    movementService,
+                    requestService,
+                    clock,
+                    scheduler,
+                    window
+            );
+
+        } catch (RuntimeException | Error e) {
+
+            try {
+                scheduler.close();
+            } catch (RuntimeException | Error cleanupFailure) {
+                if (cleanupFailure != e) {
+                    e.addSuppressed(cleanupFailure);
+                }
+            }
+
+            try {
+                window.ifPresent(SimulationWindow::close);
+            } catch (RuntimeException | Error cleanupFailure) {
+                if (cleanupFailure != e) {
+                    e.addSuppressed(cleanupFailure);
+                }
+            }
+
+            throw e;
+        }
     }
 }

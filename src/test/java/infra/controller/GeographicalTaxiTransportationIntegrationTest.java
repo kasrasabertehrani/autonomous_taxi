@@ -325,9 +325,14 @@ class GeographicalTaxiTransportationIntegrationTest {
                     );
 
             // Act
-            assertTrue(
+            assertFalse(
                     runtime.requestService()
                             .processRequest(secondRequest)
+            );
+
+            assertTrue(
+                    new JasonTaxiRequestDispatcher()
+                            .dispatch(secondRequest)
             );
 
             // Assert that the agent discards the second request
@@ -414,9 +419,13 @@ class GeographicalTaxiTransportationIntegrationTest {
                     );
 
             // Act
-            assertTrue(
+            assertFalse(
                     runtime.requestService()
                             .processRequest(request)
+            );
+            assertTrue(
+                    new JasonTaxiRequestDispatcher()
+                            .dispatch(request)
             );
 
             // Assert that the unsuccessful request is discarded

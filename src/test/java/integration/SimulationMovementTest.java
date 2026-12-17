@@ -2,8 +2,10 @@ package integration;
 import application.SimulationClock;
 import application.TaxiMovementService;
 import infra.SimulationScheduler;
+import model.city.AStar;
 import model.city.Node;
 import model.city.RoadNetwork;
+import model.service.RoadNetworkService;
 import model.taxi.Movement;
 import model.taxi.Taxi;
 import model.taxi.TaxiPositionSnapshot;
@@ -44,11 +46,16 @@ class SimulationMovementTest {
 
         taxi = new Taxi(A, 10.0);
 
+        RoadNetworkService roadNetworkService =
+                new RoadNetworkService(
+                        roadNetwork,
+                        new AStar(roadNetwork)
+                );
+
         movementService = new TaxiMovementService(
-                roadNetwork,
+                roadNetworkService,
                 taxi
         );
-
         clock = new SimulationClock();
 
         clock.addListener(movementService);

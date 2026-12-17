@@ -1,13 +1,14 @@
 package integration;
 
-import application.MapLoader;
 import application.RoadNetworkBuilder;
 import application.SimulationClock;
 import application.TaxiMovementService;
 
 import infra.OsmMapDataSource;
 
+import model.city.AStar;
 import model.city.RoadNetwork;
+import model.service.RoadNetworkService;
 import model.taxi.Movement;
 import model.taxi.Taxi;
 import model.taxi.TaxiPositionSnapshot;
@@ -35,19 +36,26 @@ class GeographicalSimulationTest {
             throws Exception {
 
         // Arrange
-        var dataSource =
-                new OsmMapDataSource("/filtered_map.osm");
+        RoadNetworkBuilder builder =
+                new RoadNetworkBuilder(
+                        new OsmMapDataSource("/filtered_map.osm")
+                );
 
-        MapLoader mapLoader = new MapLoader(dataSource);
-
-        RoadNetwork roadNetwork =
-                new RoadNetworkBuilder()
-                        .build(mapLoader.load());
+        RoadNetwork roadNetwork = builder.build();
 
         Taxi taxi = new Taxi(A, TAXI_SPEED);
 
+        RoadNetworkService roadNetworkService =
+                new RoadNetworkService(
+                        roadNetwork,
+                        new AStar(roadNetwork)
+                );
+
         TaxiMovementService movementService =
-                new TaxiMovementService(roadNetwork, taxi);
+                new TaxiMovementService(
+                        roadNetworkService,
+                        taxi
+                );
 
         SimulationClock clock = new SimulationClock();
 
