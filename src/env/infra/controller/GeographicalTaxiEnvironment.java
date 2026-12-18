@@ -119,6 +119,20 @@ public class GeographicalTaxiEnvironment extends Environment {
                 return false;
             }
         }
+        if ("follow_route".equals(action.getFunctor())) {
+
+            try {
+
+                List<Long> nodeIds =
+                        FollowRouteActionTranslator.toNodeIds(action);
+
+                return runtime.movementService()
+                        .startRoute(nodeIds);
+
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+        }
 
         if (action.getFunctor().equals("accept_request")) {
 
