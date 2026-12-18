@@ -1,10 +1,10 @@
 package integration;
 
-import application.RoadNetworkBuilder;
-import application.SimulationClock;
-import application.TaxiMovementService;
+import application.network.RoadNetworkBuilder;
+import application.clock.SimulationClock;
+import application.movement.TaxiMovementService;
 
-import infra.OsmMapDataSource;
+import infra.utils.OsmMapDataSource;
 
 import model.city.AStar;
 import model.city.RoadNetwork;
@@ -19,6 +19,7 @@ import infra.view.TaxiPositionProjection;
 import org.junit.jupiter.api.Test;
 
 import java.awt.geom.Point2D;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -85,7 +86,9 @@ class GeographicalSimulationTest {
 
         // Start first movement: A -> B
 
-        assertTrue(movementService.startMovement(B));
+        assertTrue(
+                movementService.startRoute(List.of(A, B))
+        );
 
         Movement firstMovement =
                 taxi.getActiveMovement().orElseThrow();
@@ -148,7 +151,9 @@ class GeographicalSimulationTest {
 
         // Start second movement: B -> C
 
-        assertTrue(movementService.startMovement(C));
+        assertTrue(
+                movementService.startRoute(List.of(B, C))
+        );
 
         Movement secondMovement =
                 taxi.getActiveMovement().orElseThrow();

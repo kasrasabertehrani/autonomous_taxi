@@ -1,7 +1,7 @@
 package infra.navigation;
 
 import infra.controller.GeographicalTaxiEnvironment;
-import infra.controller.NodeIdTranslator;
+import infra.controller.translator.action.NodeIdTranslator;
 import jason.architecture.AgArch;
 import jason.asSemantics.DefaultInternalAction;
 import jason.asSemantics.TransitionSystem;

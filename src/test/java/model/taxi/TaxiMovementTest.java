@@ -1,8 +1,12 @@
-package model;
+package model.taxi;
 
-import model.taxi.Movement;
-import model.taxi.Taxi;
+import model.city.Route;
+import model.city.RouteSegment;
+
+
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -13,13 +17,12 @@ class TaxiMovementTest {
     private static final long C = 103L;
 
     @Test
-    void shouldRejectNullMovement() {
-
+    void shouldRejectNullRoute() {
         // Arrange
         Taxi taxi = new Taxi(A);
 
         // Act
-        boolean result = taxi.startMovement(null);
+        boolean result = taxi.startRoute(null);
 
         // Assert
         assertFalse(result);
@@ -27,17 +30,14 @@ class TaxiMovementTest {
     }
 
     @Test
-    void shouldRejectMovementFromDifferentNode() {
-
+    void shouldRejectRouteFromDifferentNode() {
         // Arrange
         Taxi taxi = new Taxi(A);
 
-        Movement movement = new Movement(
-                B, C, 50.0, 0.0
-        );
+        Route route = createRoute(B, C, 50.0);
 
         // Act
-        boolean result = taxi.startMovement(movement);
+        boolean result = taxi.startRoute(route);
 
         // Assert
         assertFalse(result);
@@ -46,59 +46,59 @@ class TaxiMovementTest {
     }
 
     @Test
-    void shouldRejectMovementWithExistingProgress() {
-
+    void shouldStartRouteWithNoProgress() {
         // Arrange
         Taxi taxi = new Taxi(A);
 
-        Movement movement = new Movement(
-                A, B, 50.0, 10.0
-        );
+        Route route = createRoute(A, B, 50.0);
 
         // Act
-        boolean result = taxi.startMovement(movement);
+        boolean result = taxi.startRoute(route);
 
         // Assert
-        assertFalse(result);
-        assertFalse(taxi.isMoving());
+        assertTrue(result);
+        assertTrue(taxi.isMoving());
+        assertEquals(A, taxi.getCurrentNode());
+
+        assertEquals(
+                new Movement(A, B, 50.0, 0.0),
+                taxi.getActiveMovement().orElseThrow()
+        );
     }
 
     @Test
-    void shouldNotReplaceExistingMovement() {
-
+    void shouldNotReplaceExistingRoute() {
         // Arrange
         Taxi taxi = new Taxi(A);
 
-        Movement original = new Movement(
-                A, B, 50.0, 0.0
-        );
+        Route original = createRoute(A, B, 50.0);
+        Route replacement = createRoute(A, C, 30.0);
 
-        Movement replacement = new Movement(
-                A, C, 30.0, 0.0
-        );
-
-        assertTrue(taxi.startMovement(original));
+        assertTrue(taxi.startRoute(original));
 
         // Act
-        boolean result = taxi.startMovement(replacement);
+        boolean result = taxi.startRoute(replacement);
 
         // Assert
         assertFalse(result);
 
         assertEquals(
-                original,
+                new Movement(A, B, 50.0, 0.0),
                 taxi.getActiveMovement().orElseThrow()
         );
-    }
-    @Test
-    void shouldCompleteMovementWhenAdvancementExceedsRemainingDistance() {
 
+        assertTrue(taxi.isMoving());
+        assertEquals(A, taxi.getCurrentNode());
+    }
+
+    @Test
+    void shouldCompleteRouteWhenAdvancementExceedsRemainingDistance() {
         // Arrange
         Taxi taxi = new Taxi(A, 10.0);
 
-        taxi.startMovement(
-                new Movement(A, B, 50.0, 0.0)
-        );
+        assertTrue(taxi.startRoute(
+                createRoute(A, B, 50.0)
+        ));
 
         // Act
         boolean completed = taxi.advanceMovement(6.0);
@@ -107,10 +107,11 @@ class TaxiMovementTest {
         assertTrue(completed);
         assertEquals(B, taxi.getCurrentNode());
         assertFalse(taxi.isMoving());
+        assertTrue(taxi.getActiveMovement().isEmpty());
     }
+
     @Test
     void shouldNotAdvanceWhenThereIsNoActiveMovement() {
-
         // Arrange
         Taxi taxi = new Taxi(A, 10.0);
 
@@ -122,21 +123,21 @@ class TaxiMovementTest {
         assertEquals(A, taxi.getCurrentNode());
         assertFalse(taxi.isMoving());
     }
-    @Test
-    void shouldAllowNewMovementAfterPreviousMovementCompletes() {
 
+    @Test
+    void shouldAllowNewRouteAfterPreviousRouteCompletes() {
         // Arrange
         Taxi taxi = new Taxi(A, 10.0);
 
-        taxi.startMovement(
-                new Movement(A, B, 50.0, 0.0)
-        );
+        assertTrue(taxi.startRoute(
+                createRoute(A, B, 50.0)
+        ));
 
-        taxi.advanceMovement(5.0);
+        assertTrue(taxi.advanceMovement(5.0));
 
         // Act
-        boolean started = taxi.startMovement(
-                new Movement(B, C, 30.0, 0.0)
+        boolean started = taxi.startRoute(
+                createRoute(B, C, 30.0)
         );
 
         // Assert
@@ -145,22 +146,20 @@ class TaxiMovementTest {
         assertTrue(taxi.isMoving());
 
         assertEquals(
-                0.0,
-                taxi.getActiveMovement()
-                        .orElseThrow()
-                        .distanceTravelled()
+                new Movement(B, C, 30.0, 0.0),
+                taxi.getActiveMovement().orElseThrow()
         );
     }
+
     @Test
     void shouldMaintainIndependentPositionsForDifferentTaxis() {
-
         // Arrange
         Taxi firstTaxi = new Taxi(A, 10.0);
         Taxi secondTaxi = new Taxi(C, 10.0);
 
         // Act
-        assertTrue(firstTaxi.startMovement(
-                new Movement(A, B, 50.0, 0.0)
+        assertTrue(firstTaxi.startRoute(
+                createRoute(A, B, 50.0)
         ));
 
         assertTrue(firstTaxi.advanceMovement(5.0));
@@ -174,14 +173,14 @@ class TaxiMovementTest {
 
         assertTrue(secondTaxi.getActiveMovement().isEmpty());
     }
+
     @Test
     void shouldAdvanceMovementAndReportCompletionOnlyOnce() {
-
         // Arrange
         Taxi taxi = new Taxi(A, 10.0);
 
-        assertTrue(taxi.startMovement(
-                new Movement(A, B, 50.0, 0.0)
+        assertTrue(taxi.startRoute(
+                createRoute(A, B, 50.0)
         ));
 
         // Advance by 20 metres
@@ -206,7 +205,7 @@ class TaxiMovementTest {
         assertEquals(A, taxi.getCurrentNode());
         assertTrue(taxi.isMoving());
 
-        // Complete the movement
+        // Complete the route
         assertTrue(taxi.advanceMovement(2.0));
 
         assertEquals(B, taxi.getCurrentNode());
@@ -221,4 +220,9 @@ class TaxiMovementTest {
         assertTrue(taxi.getActiveMovement().isEmpty());
     }
 
+    private Route createRoute(long from, long to, double distance) {
+        return new Route(List.of(
+                new RouteSegment(from, to, distance)
+        ));
+    }
 }

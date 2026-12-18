@@ -6,6 +6,10 @@ import infra.bootstrap.SimulationBootstrap;
 import infra.bootstrap.SimulationRuntime;
 
 
+import infra.controller.translator.action.FollowRouteActionTranslator;
+import infra.controller.translator.action.GeographicalAcceptRequestActionTranslator;
+import infra.controller.translator.perception.PositionPerceptTranslator;
+import infra.controller.translator.perception.TransportationPerceptTranslator;
 import jason.asSyntax.Literal;
 
 import jason.asSyntax.Structure;
@@ -100,18 +104,15 @@ public class GeographicalTaxiEnvironment extends Environment {
 
             return submitDemoRequest();
         }
-
-        if (action.getFunctor().equals("move_to")
-                && action.getArity() == 1) {
+        if ("follow_route".equals(action.getFunctor())) {
 
             try {
 
-                long destination = NodeIdTranslator.toNodeId(
-                        action.getTerm(0)
-                );
+                List<Long> nodeIds =
+                        FollowRouteActionTranslator.toNodeIds(action);
 
                 return runtime.movementService()
-                        .startMovement(destination);
+                        .startRoute(nodeIds);
 
             } catch (IllegalArgumentException e) {
                 return false;
@@ -126,12 +127,14 @@ public class GeographicalTaxiEnvironment extends Environment {
                         GeographicalAcceptRequestActionTranslator
                                 .toRequest(action);
 
-                return runtime.requestService().acceptRequest(request);
+                return runtime.requestService()
+                        .acceptRequest(request);
 
             } catch (IllegalArgumentException e) {
                 return false;
             }
         }
+
         if (action.getFunctor().equals("pickup")
                 && action.getArity() == 0) {
 
@@ -143,7 +146,6 @@ public class GeographicalTaxiEnvironment extends Environment {
 
             return runtime.taxi().dropOff();
         }
-
 
         return false;
     }
