@@ -221,6 +221,7 @@ public class Taxi {
     }
 
 
+
     public synchronized TaxiPositionSnapshot getPositionSnapshot() {
 
         return new TaxiPositionSnapshot(
@@ -229,19 +230,14 @@ public class Taxi {
         );
     }
 
-    public synchronized TaxiTransportationSnapshot getTransportationSnapshot() {
-
-        return new TaxiTransportationSnapshot(
-                getStatus(),
-                Optional.ofNullable(currentRequest)
-        );
-    }
-
     public synchronized TaxiSnapshot getSnapshot() {
 
         return new TaxiSnapshot(
                 getPositionSnapshot(),
-                getTransportationSnapshot()
+                new TaxiTransportationSnapshot(
+                        getStatus(),
+                        Optional.ofNullable(currentRequest)
+                )
         );
     }
 
