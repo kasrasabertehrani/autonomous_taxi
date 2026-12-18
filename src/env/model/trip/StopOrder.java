@@ -1,7 +1,7 @@
 package model.trip;
 
 
-// To same stops on the same trip is not allowed
+// Two same stops on the same trip is not allowed
 public record StopOrder(long before, long after) {
     public StopOrder {
         if (before == after) {
