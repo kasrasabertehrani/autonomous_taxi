@@ -100,25 +100,6 @@ public class GeographicalTaxiEnvironment extends Environment {
 
             return submitDemoRequest();
         }
-
-        if (action.getFunctor().equals("move_to")
-                && action.getArity() == 1) {
-
-            try {
-
-                long destination = NodeIdTranslator.toNodeId(
-                        action.getTerm(0)
-                );
-
-                long origin = runtime.taxi().getCurrentNode();
-
-                return runtime.movementService()
-                        .startRoute(List.of(origin, destination));
-
-            } catch (IllegalArgumentException e) {
-                return false;
-            }
-        }
         if ("follow_route".equals(action.getFunctor())) {
 
             try {

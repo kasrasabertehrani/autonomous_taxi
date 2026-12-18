@@ -67,8 +67,11 @@ class GeographicalTaxiEnvironmentTest {
 
         // Arrange
         Structure action = ASSyntax.createStructure(
-                "move_to",
-                ASSyntax.createNumber(B)
+                "follow_route",
+                ASSyntax.createList(
+                        ASSyntax.createNumber(A),
+                        ASSyntax.createNumber(B)
+                )
         );
 
         // Verify initial state
@@ -154,7 +157,10 @@ class GeographicalTaxiEnvironmentTest {
         // 3. Travel towards pickup node
         assertTrue(environment.executeAction(
                 "taxi",
-                ASSyntax.createStructure("move_to", ASSyntax.createNumber(B))
+                ASSyntax.createStructure("follow_route", ASSyntax.createList(
+                        ASSyntax.createNumber(A),
+                        ASSyntax.createNumber(B)
+                ))
         ));
 
         assertTrue(runtime.taxi().isMoving());
@@ -191,7 +197,10 @@ class GeographicalTaxiEnvironmentTest {
         // 5. Travel towards destination
         assertTrue(environment.executeAction(
                 "taxi",
-                ASSyntax.createStructure("move_to", ASSyntax.createNumber(C))
+                ASSyntax.createStructure("follow_route", ASSyntax.createList(
+                        ASSyntax.createNumber(B),
+                        ASSyntax.createNumber(C)
+                ))
         ));
 
         assertTrue(runtime.taxi().isMoving());
@@ -269,8 +278,11 @@ class GeographicalTaxiEnvironmentTest {
                 .orElseThrow();
 
         Structure action = ASSyntax.createStructure(
-                "move_to",
-                ASSyntax.createNumber(destination)
+                "follow_route",
+                ASSyntax.createList(
+                        ASSyntax.createNumber(A),
+                        ASSyntax.createNumber(destination)
+                )
         );
 
         // Act
@@ -300,8 +312,11 @@ class GeographicalTaxiEnvironmentTest {
                 .orElseThrow();
 
         Structure action = ASSyntax.createStructure(
-                "move_to",
-                ASSyntax.createNumber(B)
+                "follow_route",
+                ASSyntax.createList(
+                        ASSyntax.createNumber(A),
+                        ASSyntax.createNumber(B)
+                )
         );
 
         // Act
@@ -469,8 +484,11 @@ class GeographicalTaxiEnvironmentTest {
         assertTrue(environment.executeAction(
                 "taxi",
                 ASSyntax.createStructure(
-                        "move_to",
-                        ASSyntax.createNumber(B)
+                        "follow_route",
+                        ASSyntax.createList(
+                                ASSyntax.createNumber(A),
+                                ASSyntax.createNumber(B)
+                        )
                 )
         ));
 
@@ -512,12 +530,6 @@ class GeographicalTaxiEnvironmentTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "move_to",
-            "move_to(" + B + ", " + C + ")",
-            "move_to(destination)",
-            "move_to(\"destination\")",
-            "move_to(" + B + ".5)",
-            "move_to(X)",
             "unsupported_action(100)",
             "accept_request",
             "accept_request(\"request-1\", " + B + ")",
@@ -550,7 +562,6 @@ class GeographicalTaxiEnvironmentTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "move_to(" + B + ")",
             "accept_request(\"request-1\", " + B + ", " + C + ")",
             "follow_route([" + A + ", " + B + ", " + C + "])"
     })

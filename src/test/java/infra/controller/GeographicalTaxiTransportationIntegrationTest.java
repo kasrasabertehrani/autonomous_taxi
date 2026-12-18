@@ -554,6 +554,7 @@ class GeographicalTaxiTransportationIntegrationTest {
                             .processRequest(firstRequest)
             );
 
+            // Travel to pickup and destination
             completeNextMovement(runtime, A, B, false);
             completeNextMovement(runtime, B, C, true);
 
@@ -566,6 +567,7 @@ class GeographicalTaxiTransportationIntegrationTest {
                                     .equals(Optional.of(firstId))
                     );
 
+            assertEquals(C, runtime.taxi().getCurrentNode());
             assertTrue(runtime.taxi().isAvailable());
             assertFalse(runtime.taxi().hasPassenger());
             assertFalse(runtime.taxi().isMoving());
@@ -613,7 +615,7 @@ class GeographicalTaxiTransportationIntegrationTest {
                             .processRequest(secondRequest)
             );
 
-            // The Taxi is already at the pickup location
+            // The taxi is already at the pickup location
             await()
                     .atMost(AGENT_TIMEOUT)
                     .until(() -> runtime.taxi().hasPassenger());
@@ -625,16 +627,29 @@ class GeographicalTaxiTransportationIntegrationTest {
                     runtime.taxi().getCurrentRequest()
             );
 
-            // Complete every road segment towards B
-            for (int i = 0; i < secondRoute.size() - 1; i++) {
+            // Wait until the taxi initiates the second journey
+            await()
+                    .atMost(AGENT_TIMEOUT)
+                    .until(() ->
+                            runtime.taxi()
+                                    .getActiveMovement()
+                                    .map(movement ->
+                                            movement.fromNodeId() == C
+                                                    && movement.toNodeId()
+                                                    == secondRoute.get(1)
+                                    )
+                                    .orElse(false)
+                    );
 
-                completeNextMovement(
-                        runtime,
-                        secondRoute.get(i),
-                        secondRoute.get(i + 1),
-                        true
-                );
-            }
+            assertTrue(runtime.taxi().hasPassenger());
+            assertTrue(runtime.taxi().isMoving());
+
+            // Complete the entire route in a single clock tick
+            runtime.clock().tick(3600.0);
+
+            assertEquals(B, runtime.taxi().getCurrentNode());
+            assertFalse(runtime.taxi().isMoving());
+            assertTrue(runtime.taxi().getActiveMovement().isEmpty());
 
             // Verify second request completion
             await()
