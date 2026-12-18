@@ -1,9 +1,7 @@
 
 package application;
 
-import model.city.AStar;
-import model.city.Node;
-import model.city.RoadNetwork;
+import model.city.*;
 import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
 import model.service.RoadNetworkService;
@@ -17,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -185,8 +184,10 @@ class GeographicalTaxiRequestAcceptanceTest {
     void shouldRejectRequestAcceptanceWhileTaxiIsMoving() {
 
         // Arrange
-        assertTrue(taxi.startMovement(
-                new Movement(A, B, 100.0, 0.0)
+        assertTrue(taxi.startRoute(
+                new Route(List.of(
+                        new RouteSegment(A, B, 100.0)
+                ))
         ));
 
         assertFalse(taxi.advanceMovement(2.0));

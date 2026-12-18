@@ -1,8 +1,8 @@
 package application;
 
 import model.service.RoadNetworkService;
-import model.taxi.Route;
-import model.taxi.RouteFactory;
+import model.city.Route;
+import model.city.RouteFactory;
 import model.taxi.Taxi;
 
 import java.util.ArrayList;
@@ -48,16 +48,6 @@ public class TaxiMovementService implements TickListener {
         return taxi.startRoute(route);
     }
 
-    public boolean startMovement(long destinationNodeId) {
-
-        synchronized (taxi) {
-
-            return startRoute(List.of(
-                    taxi.getCurrentNode(),
-                    destinationNodeId
-            ));
-        }
-    }
 
     @Override
     public void tick(double elapsedSeconds) {

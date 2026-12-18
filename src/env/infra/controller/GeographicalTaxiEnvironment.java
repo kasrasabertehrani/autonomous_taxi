@@ -110,8 +110,10 @@ public class GeographicalTaxiEnvironment extends Environment {
                         action.getTerm(0)
                 );
 
+                long origin = runtime.taxi().getCurrentNode();
+
                 return runtime.movementService()
-                        .startMovement(destination);
+                        .startRoute(List.of(origin, destination));
 
             } catch (IllegalArgumentException e) {
                 return false;
@@ -126,12 +128,14 @@ public class GeographicalTaxiEnvironment extends Environment {
                         GeographicalAcceptRequestActionTranslator
                                 .toRequest(action);
 
-                return runtime.requestService().acceptRequest(request);
+                return runtime.requestService()
+                        .acceptRequest(request);
 
             } catch (IllegalArgumentException e) {
                 return false;
             }
         }
+
         if (action.getFunctor().equals("pickup")
                 && action.getArity() == 0) {
 
@@ -143,7 +147,6 @@ public class GeographicalTaxiEnvironment extends Environment {
 
             return runtime.taxi().dropOff();
         }
-
 
         return false;
     }

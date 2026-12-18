@@ -1,6 +1,8 @@
-package model.city;
+package model.service;
 
-import model.service.RoadNetworkService;
+import model.city.AStar;
+import model.city.Node;
+import model.city.RoadNetwork;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

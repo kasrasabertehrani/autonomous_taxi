@@ -1,10 +1,11 @@
 package application;
 
 
+import model.city.Route;
+import model.city.RouteSegment;
 import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
 import model.service.RoadNetworkService;
-import model.taxi.Movement;
 import model.taxi.Taxi;
 import model.taxi.TaxiSnapshot;
 
@@ -12,6 +13,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -115,8 +118,10 @@ class GeographicalTaxiRequestServiceTest {
     void shouldRejectRequestWhileTaxiIsMoving() {
 
         // Arrange
-        assertTrue(taxi.startMovement(
-                new Movement(A, B, 100.0, 0.0)
+        assertTrue(taxi.startRoute(
+                new Route(List.of(
+                        new RouteSegment(A, B, 100.0)
+                ))
         ));
 
         assertTrue(taxi.isAvailable());
@@ -144,8 +149,10 @@ class GeographicalTaxiRequestServiceTest {
         assertTrue(taxi.acceptRequest(REQUEST));
 
         if (moving) {
-            assertTrue(taxi.startMovement(
-                    new Movement(A, B, 100.0, 0.0)
+            assertTrue(taxi.startRoute(
+                    new Route(List.of(
+                            new RouteSegment(A, B, 100.0)
+                    ))
             ));
         }
 

@@ -3,11 +3,13 @@ package model.taxi;
 
 
 
+import model.city.Route;
+import model.city.RouteSegment;
 import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
 
 
-import java.util.List;
+
 import java.util.Objects;
 import java.util.Optional;
 
@@ -130,22 +132,6 @@ public class Taxi {
         return currentNodeId;
     }
 
-    public synchronized boolean startMovement(Movement movement) {
-
-        if (movement == null
-                || movement.distanceTravelled() != 0.0) {
-
-            return false;
-        }
-
-        RouteSegment segment = new RouteSegment(
-                movement.fromNodeId(),
-                movement.toNodeId(),
-                movement.totalDistance()
-        );
-
-        return startRoute(new Route(List.of(segment)));
-    }
 
     public synchronized boolean acceptRequest(
             GeographicalTransportationRequest request

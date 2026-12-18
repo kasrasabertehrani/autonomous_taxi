@@ -1,4 +1,4 @@
-package model.taxi;
+package model.city;
 
 public record RouteSegment(
         long fromNodeId,

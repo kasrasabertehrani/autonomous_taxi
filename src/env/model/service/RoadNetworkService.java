@@ -43,13 +43,6 @@ public final class RoadNetworkService {
         return !aStar.findPath(taxiPosition, pickup).isEmpty()
                 && !aStar.findPath(pickup, destination).isEmpty();
     }
-    public Optional<Double> findDirectDistance(
-            long fromNodeId,
-            long toNodeId
-    ) {
-        return roadNetwork.findEdge(fromNodeId, toNodeId)
-                .map(Edge::cost);
-    }
 
     public Optional<List<Double>> findPathDistances(
             List<Long> nodeIds
@@ -69,16 +62,16 @@ public final class RoadNetworkService {
 
         for (int i = 0; i < path.size() - 1; i++) {
 
-            Optional<Double> distance = findDirectDistance(
+            Optional<Edge> edge = roadNetwork.findEdge(
                     path.get(i),
                     path.get(i + 1)
             );
 
-            if (distance.isEmpty()) {
+            if (edge.isEmpty()) {
                 return Optional.empty();
             }
 
-            distances.add(distance.get());
+            distances.add(edge.get().cost());
         }
 
         return Optional.of(List.copyOf(distances));

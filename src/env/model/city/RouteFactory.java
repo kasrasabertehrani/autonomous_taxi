@@ -1,4 +1,4 @@
-package model.taxi;
+package model.city;
 
 import java.util.ArrayList;
 import java.util.List;

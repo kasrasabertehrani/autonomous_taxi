@@ -9,6 +9,8 @@ import model.taxi.Taxi;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -70,11 +72,11 @@ class SimulationBootstrapTest {
         try (SimulationRuntime runtime = initialize()) {
 
             // Arrange
-            assertTrue(
-                    runtime.movementService()
-                            .startMovement(DESTINATION_NODE)
-            );
-
+            runtime.movementService()
+                    .startRoute(List.of(
+                            runtime.taxi().getCurrentNode(),
+                            DESTINATION_NODE
+                    ));
             Movement movement = runtime.taxi()
                     .getActiveMovement()
                     .orElseThrow();

@@ -1,8 +1,7 @@
 
-package model;
+package application;
 
-import application.SimulationClock;
-import application.TickListener;
+
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

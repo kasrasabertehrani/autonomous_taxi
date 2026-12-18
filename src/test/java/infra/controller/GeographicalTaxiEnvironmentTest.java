@@ -8,6 +8,8 @@ import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
 import jason.asSyntax.Structure;
 import model.city.Node;
+import model.city.Route;
+import model.city.RouteSegment;
 import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
 import model.taxi.Movement;
@@ -288,7 +290,9 @@ class GeographicalTaxiEnvironmentTest {
 
         // Arrange
         assertTrue(
-                runtime.movementService().startMovement(B)
+                runtime.movementService().startRoute(
+                        List.of(A, B)
+                )
         );
 
         Movement originalMovement = runtime.taxi()
@@ -582,7 +586,9 @@ class GeographicalTaxiEnvironmentTest {
 
         assertTrue(runtime.taxi().acceptRequest(request));
         assertTrue(runtime.taxi().pickup());
-        assertTrue(runtime.taxi().startMovement(new Movement(A, B, 100.0, 0.0)));
+        assertTrue(runtime.taxi().startRoute(new Route(List.of(
+                new RouteSegment(A, B, 100.0)
+        ))));
 
         completeActiveMovement();
 
