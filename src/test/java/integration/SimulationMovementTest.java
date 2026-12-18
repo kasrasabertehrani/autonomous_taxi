@@ -1,7 +1,7 @@
 package integration;
-import application.SimulationClock;
-import application.TaxiMovementService;
-import infra.SimulationScheduler;
+import application.clock.SimulationClock;
+import application.movement.TaxiMovementService;
+import infra.scheduler.SimulationScheduler;
 import model.city.AStar;
 import model.city.Node;
 import model.city.RoadNetwork;

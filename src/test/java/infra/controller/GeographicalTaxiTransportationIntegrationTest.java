@@ -2,6 +2,7 @@ package infra.controller;
 
 import infra.bootstrap.SimulationRuntime;
 
+import infra.controller.dispatcher.JasonTaxiRequestDispatcher;
 import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
 import jason.infra.local.LocalAgArch;

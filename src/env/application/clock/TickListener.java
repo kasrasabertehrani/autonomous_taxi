@@ -1,4 +1,4 @@
-package application;
+package application.clock;
 
 @FunctionalInterface
 public interface TickListener {

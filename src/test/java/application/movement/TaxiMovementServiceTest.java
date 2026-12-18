@@ -1,4 +1,4 @@
-package application;
+package application.movement;
 
 import model.city.AStar;
 import model.city.Node;

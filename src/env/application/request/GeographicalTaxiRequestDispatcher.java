@@ -1,4 +1,4 @@
-package application;
+package application.request;
 
 import model.request.GeographicalTransportationRequest;
 

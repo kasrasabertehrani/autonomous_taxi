@@ -1,7 +1,7 @@
 
-package infra.controller;
+package infra.controller.dispatcher;
 
-import application.GeographicalTaxiRequestDispatcher;
+import application.request.GeographicalTaxiRequestDispatcher;
 
 import jason.asSemantics.Message;
 import jason.asSyntax.ASSyntax;

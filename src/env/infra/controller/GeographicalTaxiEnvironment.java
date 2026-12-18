@@ -6,6 +6,10 @@ import infra.bootstrap.SimulationBootstrap;
 import infra.bootstrap.SimulationRuntime;
 
 
+import infra.controller.translator.action.FollowRouteActionTranslator;
+import infra.controller.translator.action.GeographicalAcceptRequestActionTranslator;
+import infra.controller.translator.perception.PositionPerceptTranslator;
+import infra.controller.translator.perception.TransportationPerceptTranslator;
 import jason.asSyntax.Literal;
 
 import jason.asSyntax.Structure;

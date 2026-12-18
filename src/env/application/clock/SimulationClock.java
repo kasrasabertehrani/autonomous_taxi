@@ -1,4 +1,4 @@
-package application;
+package application.clock;
 
 import java.util.LinkedHashSet;
 import java.util.Objects;

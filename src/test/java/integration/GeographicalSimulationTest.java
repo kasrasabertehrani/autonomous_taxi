@@ -1,10 +1,10 @@
 package integration;
 
-import application.RoadNetworkBuilder;
-import application.SimulationClock;
-import application.TaxiMovementService;
+import application.network.RoadNetworkBuilder;
+import application.clock.SimulationClock;
+import application.movement.TaxiMovementService;
 
-import infra.OsmMapDataSource;
+import infra.utils.OsmMapDataSource;
 
 import model.city.AStar;
 import model.city.RoadNetwork;

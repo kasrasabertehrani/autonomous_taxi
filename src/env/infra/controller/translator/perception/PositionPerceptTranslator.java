@@ -1,4 +1,4 @@
-package infra.controller;
+package infra.controller.translator.perception;
 
 import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;

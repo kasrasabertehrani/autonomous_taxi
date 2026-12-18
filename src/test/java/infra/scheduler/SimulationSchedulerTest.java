@@ -1,6 +1,6 @@
-package infra;
+package infra.scheduler;
 
-import application.SimulationClock;
+import application.clock.SimulationClock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

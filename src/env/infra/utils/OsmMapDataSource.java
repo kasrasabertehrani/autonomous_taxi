@@ -1,6 +1,6 @@
-package infra;
+package infra.utils;
 
-import application.MapDataSourceProvider;
+import application.network.MapDataSourceProvider;
 import model.city.MapData;
 import model.city.Node;
 import model.city.RoadDirection;

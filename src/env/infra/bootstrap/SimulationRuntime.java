@@ -1,10 +1,10 @@
 package infra.bootstrap;
 
-import application.GeographicalTaxiRequestService;
-import application.SimulationClock;
-import application.TaxiMovementService;
+import application.request.GeographicalTaxiRequestService;
+import application.clock.SimulationClock;
+import application.movement.TaxiMovementService;
 
-import infra.SimulationScheduler;
+import infra.scheduler.SimulationScheduler;
 import infra.view.SimulationWindow;
 
 import model.city.AStar;

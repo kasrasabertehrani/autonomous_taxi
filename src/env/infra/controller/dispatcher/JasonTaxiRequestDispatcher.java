@@ -1,6 +1,7 @@
-package infra.controller;
+package infra.controller.dispatcher;
 
-import application.GeographicalTaxiRequestDispatcher;
+import application.request.GeographicalTaxiRequestDispatcher;
+import infra.controller.translator.GeographicalRequestMessageTranslator;
 import jason.asSemantics.Message;
 import jason.asSyntax.Literal;
 import jason.infra.local.BaseLocalMAS;

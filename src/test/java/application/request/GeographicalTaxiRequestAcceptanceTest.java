@@ -1,5 +1,5 @@
 
-package application;
+package application.request;
 
 import model.city.*;
 import model.request.GeographicalTransportationRequest;

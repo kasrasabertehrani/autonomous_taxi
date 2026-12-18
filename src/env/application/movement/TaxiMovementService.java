@@ -1,5 +1,6 @@
-package application;
+package application.movement;
 
+import application.clock.TickListener;
 import model.service.RoadNetworkService;
 import model.city.Route;
 import model.city.RouteFactory;

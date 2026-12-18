@@ -1,4 +1,4 @@
-package infra.controller;
+package infra.controller.translator.action;
 
 
 import jason.NoValueException;

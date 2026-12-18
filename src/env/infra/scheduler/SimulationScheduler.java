@@ -1,6 +1,6 @@
-package infra;
+package infra.scheduler;
 
-import application.SimulationClock;
+import application.clock.SimulationClock;
 
 import java.util.Objects;
 import java.util.concurrent.Executors;

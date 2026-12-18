@@ -1,4 +1,4 @@
-package application;
+package application.network;
 
 import model.city.DistanceCalculator;
 import model.city.MapData;

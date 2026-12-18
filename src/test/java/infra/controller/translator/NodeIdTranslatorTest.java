@@ -1,7 +1,8 @@
-package infra.controller;
+package infra.controller.translator;
 
 
 
+import infra.controller.translator.action.NodeIdTranslator;
 import jason.asSyntax.ASSyntax;
 
 import org.junit.jupiter.api.Test;
