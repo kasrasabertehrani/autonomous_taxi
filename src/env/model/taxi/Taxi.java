@@ -1,31 +1,31 @@
 package model.taxi;
 
-
-
-
 import model.city.Route;
 import model.city.RouteSegment;
 import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
-
-
 
 import java.util.Objects;
 import java.util.Optional;
 
 public class Taxi {
 
-    private long currentNodeId;
-    private GeographicalTransportationRequest currentRequest;
-    private boolean passengerOnBoard;
-    private RequestId lastCompletedRequestId;
-    private Movement activeMovement;
-    private Route activeRoute;
-    private int currentSegmentIndex;
-
     private static final double DEFAULT_SPEED = 10.0;
 
     private final double speed;
+
+
+    private long currentNodeId;
+    private Route activeRoute;
+    private int currentSegmentIndex;
+    private Movement activeMovement;
+
+
+    private GeographicalTransportationRequest currentRequest;
+    private boolean passengerOnBoard;
+    private RequestId lastCompletedRequestId;
+
+
 
     public Taxi(long initialNodeId) {
         this(initialNodeId, DEFAULT_SPEED);
@@ -42,6 +42,26 @@ public class Taxi {
         this.currentNodeId = initialNodeId;
         this.speed = speed;
     }
+
+
+
+    public synchronized boolean startRoute(Route route) {
+
+        if (route == null
+                || isMoving()
+                || route.startNodeId() != currentNodeId) {
+
+            return false;
+        }
+
+        activeRoute = route;
+        currentSegmentIndex = 0;
+
+        initializeCurrentMovement();
+
+        return true;
+    }
+
     public synchronized boolean advanceMovement(
             double elapsedSeconds
     ) {
@@ -90,9 +110,7 @@ public class Taxi {
                     == activeRoute.segments().size()) {
 
                 activeMovement = null;
-
                 activeRoute = null;
-
                 currentSegmentIndex = 0;
 
                 return true;
@@ -102,40 +120,11 @@ public class Taxi {
         }
     }
 
-    public synchronized boolean startRoute(Route route) {
-
-        if (route == null
-                || isMoving()
-                || route.startNodeId() != currentNodeId) {
-
-            return false;
-        }
-
-        activeRoute = route;
-
-        currentSegmentIndex = 0;
-
-        initializeCurrentMovement();
-
-        return true;
-    }
-
-    public synchronized TaxiPositionSnapshot getPositionSnapshot() {
-
-        return new TaxiPositionSnapshot(
-                currentNodeId,
-                Optional.ofNullable(activeMovement)
-        );
-    }
-
-    public synchronized long getCurrentNode() {
-        return currentNodeId;
-    }
-
 
     public synchronized boolean acceptRequest(
             GeographicalTransportationRequest request
     ) {
+
         Objects.requireNonNull(request);
 
         if (!isAvailable() || isMoving()) {
@@ -147,13 +136,12 @@ public class Taxi {
         return true;
     }
 
-
-
     public synchronized boolean pickup() {
 
         if (currentRequest == null
                 || passengerOnBoard
                 || isMoving()) {
+
             return false;
         }
 
@@ -165,11 +153,13 @@ public class Taxi {
 
         return true;
     }
+
     public synchronized boolean dropOff() {
 
         if (currentRequest == null
                 || !passengerOnBoard
                 || isMoving()) {
+
             return false;
         }
 
@@ -184,46 +174,11 @@ public class Taxi {
 
         return true;
     }
-    public synchronized TaxiStatus getStatus() {
 
-        if (passengerOnBoard) {
-            return TaxiStatus.TRANSPORTING;
-        }
 
-        if (currentRequest != null) {
-            return TaxiStatus.GOING_TO_PICKUP;
-        }
-
-        return TaxiStatus.AVAILABLE;
+    public synchronized long getCurrentNode() {
+        return currentNodeId;
     }
-    public synchronized TaxiTransportationSnapshot getTransportationSnapshot() {
-
-        return new TaxiTransportationSnapshot(
-                getStatus(),
-                Optional.ofNullable(currentRequest)
-        );
-    }
-    public synchronized TaxiSnapshot getSnapshot() {
-
-        return new TaxiSnapshot(
-                getPositionSnapshot(),
-                getTransportationSnapshot()
-        );
-    }
-
-    private void initializeCurrentMovement() {
-
-        RouteSegment segment =
-                activeRoute.segments().get(currentSegmentIndex);
-
-        activeMovement = new Movement(
-                segment.fromNodeId(),
-                segment.toNodeId(),
-                segment.distance(),
-                0.0
-        );
-    }
-
 
     public synchronized boolean isMoving() {
         return activeMovement != null;
@@ -232,6 +187,8 @@ public class Taxi {
     public synchronized Optional<Movement> getActiveMovement() {
         return Optional.ofNullable(activeMovement);
     }
+
+
     public synchronized boolean isAvailable() {
         return currentRequest == null && !passengerOnBoard;
     }
@@ -245,9 +202,60 @@ public class Taxi {
 
         return Optional.ofNullable(currentRequest);
     }
+
     public synchronized Optional<RequestId> getLastCompletedRequestId() {
         return Optional.ofNullable(lastCompletedRequestId);
     }
 
+    public synchronized TaxiStatus getStatus() {
 
+        if (passengerOnBoard) {
+            return TaxiStatus.TRANSPORTING;
+        }
+
+        if (currentRequest != null) {
+            return TaxiStatus.GOING_TO_PICKUP;
+        }
+
+        return TaxiStatus.AVAILABLE;
+    }
+
+
+    public synchronized TaxiPositionSnapshot getPositionSnapshot() {
+
+        return new TaxiPositionSnapshot(
+                currentNodeId,
+                Optional.ofNullable(activeMovement)
+        );
+    }
+
+    public synchronized TaxiTransportationSnapshot getTransportationSnapshot() {
+
+        return new TaxiTransportationSnapshot(
+                getStatus(),
+                Optional.ofNullable(currentRequest)
+        );
+    }
+
+    public synchronized TaxiSnapshot getSnapshot() {
+
+        return new TaxiSnapshot(
+                getPositionSnapshot(),
+                getTransportationSnapshot()
+        );
+    }
+
+
+    private void initializeCurrentMovement() {
+
+        RouteSegment segment =
+                activeRoute.segments().get(currentSegmentIndex);
+
+        activeMovement = new Movement(
+                segment.fromNodeId(),
+                segment.toNodeId(),
+                segment.distance(),
+                0.0
+        );
+    }
 }
