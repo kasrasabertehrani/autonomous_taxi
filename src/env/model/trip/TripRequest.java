@@ -44,6 +44,20 @@ public record TripRequest(
         return new TripRequest(request.requestId(), request.pickupNodeId(),
                 request.destinationNodeId(), List.of(), List.of());
     }
+    public static TripRequest direct(
+            RequestId requestId,
+            long pickupNodeId,
+            long destinationNodeId
+    ) {
+
+        return new TripRequest(
+                requestId,
+                pickupNodeId,
+                destinationNodeId,
+                List.of(),
+                List.of()
+        );
+    }
 
     // Stops in specific order
     public static TripRequest ordered(RequestId id, long pickup, long destination, List<Long> stops) {
