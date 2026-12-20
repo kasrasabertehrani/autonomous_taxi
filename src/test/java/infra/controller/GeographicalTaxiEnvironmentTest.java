@@ -8,6 +8,8 @@ import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
 import jason.asSyntax.Structure;
 import model.city.Node;
+import model.city.Route;
+import model.city.RouteSegment;
 import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
 import model.taxi.Movement;
@@ -65,8 +67,11 @@ class GeographicalTaxiEnvironmentTest {
 
         // Arrange
         Structure action = ASSyntax.createStructure(
-                "move_to",
-                ASSyntax.createNumber(B)
+                "follow_route",
+                ASSyntax.createList(
+                        ASSyntax.createNumber(A),
+                        ASSyntax.createNumber(B)
+                )
         );
 
         // Verify initial state
@@ -152,7 +157,10 @@ class GeographicalTaxiEnvironmentTest {
         // 3. Travel towards pickup node
         assertTrue(environment.executeAction(
                 "taxi",
-                ASSyntax.createStructure("move_to", ASSyntax.createNumber(B))
+                ASSyntax.createStructure("follow_route", ASSyntax.createList(
+                        ASSyntax.createNumber(A),
+                        ASSyntax.createNumber(B)
+                ))
         ));
 
         assertTrue(runtime.taxi().isMoving());
@@ -189,7 +197,10 @@ class GeographicalTaxiEnvironmentTest {
         // 5. Travel towards destination
         assertTrue(environment.executeAction(
                 "taxi",
-                ASSyntax.createStructure("move_to", ASSyntax.createNumber(C))
+                ASSyntax.createStructure("follow_route", ASSyntax.createList(
+                        ASSyntax.createNumber(B),
+                        ASSyntax.createNumber(C)
+                ))
         ));
 
         assertTrue(runtime.taxi().isMoving());
@@ -267,8 +278,11 @@ class GeographicalTaxiEnvironmentTest {
                 .orElseThrow();
 
         Structure action = ASSyntax.createStructure(
-                "move_to",
-                ASSyntax.createNumber(destination)
+                "follow_route",
+                ASSyntax.createList(
+                        ASSyntax.createNumber(A),
+                        ASSyntax.createNumber(destination)
+                )
         );
 
         // Act
@@ -288,7 +302,9 @@ class GeographicalTaxiEnvironmentTest {
 
         // Arrange
         assertTrue(
-                runtime.movementService().startMovement(B)
+                runtime.movementService().startRoute(
+                        List.of(A, B)
+                )
         );
 
         Movement originalMovement = runtime.taxi()
@@ -296,8 +312,11 @@ class GeographicalTaxiEnvironmentTest {
                 .orElseThrow();
 
         Structure action = ASSyntax.createStructure(
-                "move_to",
-                ASSyntax.createNumber(B)
+                "follow_route",
+                ASSyntax.createList(
+                        ASSyntax.createNumber(A),
+                        ASSyntax.createNumber(B)
+                )
         );
 
         // Act
@@ -465,8 +484,11 @@ class GeographicalTaxiEnvironmentTest {
         assertTrue(environment.executeAction(
                 "taxi",
                 ASSyntax.createStructure(
-                        "move_to",
-                        ASSyntax.createNumber(B)
+                        "follow_route",
+                        ASSyntax.createList(
+                                ASSyntax.createNumber(A),
+                                ASSyntax.createNumber(B)
+                        )
                 )
         ));
 
@@ -508,12 +530,6 @@ class GeographicalTaxiEnvironmentTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "move_to",
-            "move_to(" + B + ", " + C + ")",
-            "move_to(destination)",
-            "move_to(\"destination\")",
-            "move_to(" + B + ".5)",
-            "move_to(X)",
             "unsupported_action(100)",
             "accept_request",
             "accept_request(\"request-1\", " + B + ")",
@@ -523,7 +539,17 @@ class GeographicalTaxiEnvironmentTest {
             "accept_request(\"request-1\", " + B + ", destination)",
             "accept_request(\"request-1\", " + B + ".5, " + C + ")",
             "accept_request(\"request-1\", " + B + ", " + C + ".5)",
-            "accept_request(\"request-1\", X, " + C + ")"
+            "accept_request(\"request-1\", X, " + C + ")",
+            "follow_route",
+            "follow_route(" + A + ")",
+            "follow_route([" + A + ", " + B + "], " + C + ")",
+            "follow_route([])",
+            "follow_route([" + A + "])",
+            "follow_route([" + A + ", destination])",
+            "follow_route([" + A + ", \"destination\"])",
+            "follow_route([" + A + ", " + B + ".5])",
+            "follow_route([" + A + ", X])",
+            "follow_route([" + A + ", " + B + " | Tail])"
     })
     void shouldRejectMalformedActions(String actionSource) throws Exception {
 
@@ -536,8 +562,8 @@ class GeographicalTaxiEnvironmentTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "move_to(" + B + ")",
-            "accept_request(\"request-1\", " + B + ", " + C + ")"
+            "accept_request(\"request-1\", " + B + ", " + C + ")",
+            "follow_route([" + A + ", " + B + ", " + C + "])"
     })
     void shouldRejectUnauthorizedStationaryActions(String actionSource)
             throws Exception {
@@ -582,7 +608,9 @@ class GeographicalTaxiEnvironmentTest {
 
         assertTrue(runtime.taxi().acceptRequest(request));
         assertTrue(runtime.taxi().pickup());
-        assertTrue(runtime.taxi().startMovement(new Movement(A, B, 100.0, 0.0)));
+        assertTrue(runtime.taxi().startRoute(new Route(List.of(
+                new RouteSegment(A, B, 100.0)
+        ))));
 
         completeActiveMovement();
 
@@ -609,6 +637,132 @@ class GeographicalTaxiEnvironmentTest {
 
         // Act & Assert
         assertActionRejectedWithoutChangingState("taxi", action);
+    }
+    @Test
+    void shouldExecuteCompleteRouteAndUpdatePerceptsThroughoutLifecycle()
+            throws Exception {
+
+        // Arrange
+        Structure action = ASSyntax.parseStructure(
+                "follow_route([" + A + ", " + B + ", " + C + "])"
+        );
+
+        assertFalse(runtime.taxi().isMoving());
+        assertPositionPercept(A);
+        assertNoMovingPercept();
+
+        // Act: initiate the complete route
+        boolean result = environment.executeAction("taxi", action);
+
+        // Assert: first segment
+        assertTrue(result);
+        assertTrue(runtime.taxi().isMoving());
+
+        Movement firstMovement = runtime.taxi()
+                .getActiveMovement()
+                .orElseThrow();
+
+        assertEquals(A, firstMovement.fromNodeId());
+        assertEquals(B, firstMovement.toNodeId());
+
+        assertPositionPercept(A);
+        assertMovingPercept(A, B);
+
+        // Act: reach the intermediate node
+        double firstSegmentTime =
+                firstMovement.totalDistance() / TAXI_SPEED;
+
+        runtime.clock().tick(Math.nextUp(firstSegmentTime));
+
+        // Assert: second segment starts automatically
+        assertEquals(B, runtime.taxi().getCurrentNode());
+        assertTrue(runtime.taxi().isMoving());
+
+        Movement secondMovement = runtime.taxi()
+                .getActiveMovement()
+                .orElseThrow();
+
+        assertEquals(B, secondMovement.fromNodeId());
+        assertEquals(C, secondMovement.toNodeId());
+
+        assertPositionPercept(B);
+        assertMovingPercept(B, C);
+
+        // Act: complete the remaining segment
+        completeActiveMovement();
+
+        // Assert: route completed
+        assertEquals(C, runtime.taxi().getCurrentNode());
+        assertFalse(runtime.taxi().isMoving());
+        assertTrue(runtime.taxi().getActiveMovement().isEmpty());
+
+        assertPositionPercept(C);
+        assertNoMovingPercept();
+    }
+    @Test
+    void shouldRejectRouteWithInvalidIntermediateEdge()
+            throws Exception {
+
+        // Arrange
+        assertTrue(
+                runtime.roadNetwork()
+                        .findEdge(A, B)
+                        .isPresent()
+        );
+
+        assertTrue(
+                runtime.roadNetwork()
+                        .findEdge(B, UNREACHABLE_NODE)
+                        .isEmpty()
+        );
+
+        Structure action = ASSyntax.parseStructure(
+                "follow_route(["
+                        + A + ", "
+                        + B + ", "
+                        + UNREACHABLE_NODE + "])"
+        );
+
+        // Act & Assert
+        assertActionRejectedWithoutChangingState(
+                "taxi",
+                action
+        );
+    }
+    @Test
+    void shouldRejectRouteStartingFromDifferentNode()
+            throws Exception {
+
+        // Arrange
+        Structure action = ASSyntax.parseStructure(
+                "follow_route([" + B + ", " + C + "])"
+        );
+
+        // Act & Assert
+        assertActionRejectedWithoutChangingState(
+                "taxi",
+                action
+        );
+    }
+    @Test
+    void shouldRejectRouteActionWhileTaxiIsAlreadyMoving()
+            throws Exception {
+
+        // Arrange
+        assertTrue(
+                runtime.movementService()
+                        .startRoute(List.of(A, B))
+        );
+
+        Structure action = ASSyntax.parseStructure(
+                "follow_route([" + A + ", " + B + ", " + C + "])"
+        );
+
+        // Act & Assert
+        assertActionRejectedWithoutChangingState(
+                "taxi",
+                action
+        );
     }
 
     private void assertActionRejectedWithoutChangingState(

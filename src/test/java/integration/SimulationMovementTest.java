@@ -1,7 +1,7 @@
 package integration;
-import application.SimulationClock;
-import application.TaxiMovementService;
-import infra.SimulationScheduler;
+import application.clock.SimulationClock;
+import application.movement.TaxiMovementService;
+import infra.scheduler.SimulationScheduler;
 import model.city.AStar;
 import model.city.Node;
 import model.city.RoadNetwork;
@@ -63,7 +63,9 @@ class SimulationMovementTest {
 
     @Test
     void shouldAdvanceConsecutiveMovementsThroughClockTicks() {
-        assertTrue(movementService.startMovement(B));
+        assertTrue(
+                movementService.startRoute(List.of(A, B))
+        );
 
         clock.tick(2.0);
 
@@ -84,7 +86,9 @@ class SimulationMovementTest {
         assertStationaryAt(B);
         assertEquals(7.0, clock.getCurrentTime());
 
-        assertTrue(movementService.startMovement(C));
+        assertTrue(
+                movementService.startRoute(List.of(B, C))
+        );
         clock.tick(3.0);
 
         assertStationaryAt(C);
@@ -107,11 +111,17 @@ class SimulationMovementTest {
     void shouldPreserveMovementAfterRejectedMovementRequest() {
 
         // Arrange
-        assertTrue(movementService.startMovement(B));
+        assertTrue(
+                movementService.startRoute(List.of(A, B))
+        );
+
         clock.tick(1.0);
 
         // Act
-        assertFalse(movementService.startMovement(B));
+        assertFalse(
+                movementService.startRoute(List.of(A, B))
+        );
+
         clock.tick(1.0);
 
         // Assert
@@ -128,28 +138,32 @@ class SimulationMovementTest {
     void shouldNotAdvanceTaxiAfterInvalidMovementRequest() {
 
         // Arrange
-        assertFalse(movementService.startMovement(C));
+        assertFalse(
+                movementService.startRoute(List.of(A, C))
+        );
 
         // Act
         clock.tick(5.0);
 
         // Assert
-        assertEquals(A, taxi.getCurrentNode());
-        assertFalse(taxi.isMoving());
+        assertStationaryAt(A);
 
-        // Verify that a subsequent valid movement succeeds.
-        assertTrue(movementService.startMovement(B));
+        // Verify that a subsequent valid route succeeds
+        assertTrue(
+                movementService.startRoute(List.of(A, B))
+        );
 
         clock.tick(5.0);
 
-        assertEquals(B, taxi.getCurrentNode());
-        assertFalse(taxi.isMoving());
+        assertStationaryAt(B);
     }
     @Test
     void shouldMoveTaxiAutomaticallyWhenSchedulerIsRunning() {
 
         // Arrange
-        assertTrue(movementService.startMovement(B));
+        assertTrue(
+                movementService.startRoute(List.of(A, B))
+        );
 
         try (SimulationScheduler scheduler =
                      new SimulationScheduler(clock, 50)) {
@@ -177,7 +191,7 @@ class SimulationMovementTest {
                 observedPositions.add(taxi.getPositionSnapshot())
         );
 
-        assertTrue(movementService.startMovement(B));
+        assertTrue(movementService.startRoute(List.of(A, B)));
 
         // Act
         clock.tick(2.0);

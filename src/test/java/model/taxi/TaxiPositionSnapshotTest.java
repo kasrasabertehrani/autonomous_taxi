@@ -1,11 +1,13 @@
-package model;
+package model.taxi;
 
-import model.taxi.Movement;
-import model.taxi.Taxi;
-import model.taxi.TaxiPositionSnapshot;
+import model.city.Route;
+import model.city.RouteSegment;
+
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -24,7 +26,6 @@ class TaxiPositionSnapshotTest {
 
     @Test
     void shouldCaptureStationaryTaxiPosition() {
-
         // Act
         TaxiPositionSnapshot snapshot =
                 taxi.getPositionSnapshot();
@@ -41,11 +42,12 @@ class TaxiPositionSnapshotTest {
 
     @Test
     void shouldCaptureMovementWithoutModifyingPreviousSnapshot() {
-
         // Arrange
-        assertTrue(taxi.startMovement(
-                new Movement(A, B, 50.0, 0.0)
+        Route route = new Route(List.of(
+                new RouteSegment(A, B, 50.0)
         ));
+
+        assertTrue(taxi.startRoute(route));
 
         assertFalse(taxi.advanceMovement(2.0));
 

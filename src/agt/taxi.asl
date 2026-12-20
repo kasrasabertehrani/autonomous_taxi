@@ -6,6 +6,7 @@
         .wait(taxi_state(available));
         submit_demo_request.
 
+
 +request_transportation(Id, Pickup, Destination)
     [source(taxi_service)]
     : taxi_state(available) & not moving(_, _)
@@ -21,7 +22,6 @@
             [source(taxi_service)].
 
 
-
 +!serve_request(Id, Pickup, Destination)
     : taxi_state(available) & not moving(_, _)
     <-
@@ -33,41 +33,27 @@
         -request_transportation(Id, Pickup, Destination)
             [source(taxi_service)].
 
+
 -!serve_request(Id, Pickup, Destination)
     <-
         .print("Transportation goal failed: ", Id);
         -request_transportation(Id, Pickup, Destination)
             [source(taxi_service)].
 
+
+// Navigation plans
+
 +!navigate_to(Destination)
-    : position(Current) & not moving(_, _)
-    <-
-        infra.navigation.find_path(Current, Destination, Route);
-        Route = [Current | Remaining];
-        !follow_route(Remaining).
-
-
-+!follow_route([])
-    <-
-        true.
-
-
-+!follow_route([Next | Remaining])
-    <-
-        !travel_to_adjacent_node(Next);
-        !follow_route(Remaining).
-
-
-+!travel_to_adjacent_node(Destination)
     : position(Destination) & not moving(_, _)
     <-
         true.
 
 
-+!travel_to_adjacent_node(Destination)
++!navigate_to(Destination)
     : position(Current)
       & Current \== Destination
       & not moving(_, _)
     <-
-        move_to(Destination);
-        .wait(position(Destination)).
+        infra.navigation.find_path(Current, Destination, Route);
+        follow_route(Route);
+        .wait(position(Destination) & not moving(_, _)).

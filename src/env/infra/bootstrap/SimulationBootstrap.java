@@ -1,10 +1,12 @@
 package infra.bootstrap;
 
-import application.*;
-
-import infra.controller.JasonTaxiRequestDispatcher;
-import infra.OsmMapDataSource;
-import infra.SimulationScheduler;
+import application.clock.SimulationClock;
+import application.movement.TaxiMovementService;
+import application.network.RoadNetworkBuilder;
+import application.request.GeographicalTaxiRequestService;
+import infra.controller.dispatcher.JasonTaxiRequestDispatcher;
+import infra.utils.OsmMapDataSource;
+import infra.scheduler.SimulationScheduler;
 import infra.view.SimulationWindow;
 
 import model.city.AStar;
