@@ -2,13 +2,13 @@
 package application.request;
 
 import model.city.*;
-import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
 import model.service.RoadNetworkService;
 import model.taxi.Movement;
 import model.taxi.Taxi;
 import model.taxi.TaxiStatus;
 
+import model.trip.TripRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,12 +29,13 @@ class GeographicalTaxiRequestAcceptanceTest {
     private static final long C = 3L;
     private static final long D = 4L;
 
-    private static final GeographicalTransportationRequest REQUEST =
-            new GeographicalTransportationRequest(
-                    new RequestId("request-1"),
-                    B,
-                    C
-            );
+    TripRequest REQUEST = new TripRequest(
+            new RequestId("request-1"),
+            B,
+            C,
+            List.of(),
+            List.of()
+    );
 
     private Taxi taxi;
     private GeographicalTaxiRequestDispatcher dispatcher;
@@ -94,12 +95,13 @@ class GeographicalTaxiRequestAcceptanceTest {
     ) {
 
         // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        pickup,
-                        destination
-                );
+        TripRequest request = new TripRequest(
+                new RequestId("request-1"),
+                pickup,
+                destination,
+                List.of(),
+                List.of()
+        );
 
         // Act
         boolean result = service.acceptRequest(request);
@@ -138,12 +140,13 @@ class GeographicalTaxiRequestAcceptanceTest {
     ) {
 
         // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        pickup,
-                        destination
-                );
+        TripRequest request = new TripRequest(
+                new RequestId("request-1"),
+                pickup,
+                destination,
+                List.of(),
+                List.of()
+        );
 
         // Act
         boolean result = service.acceptRequest(request);
@@ -165,12 +168,13 @@ class GeographicalTaxiRequestAcceptanceTest {
     ) {
 
         // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        pickup,
-                        destination
-                );
+        TripRequest request = new TripRequest(
+                new RequestId("request-1"),
+                pickup,
+                destination,
+                List.of(),
+                List.of()
+        );
 
         // Act
         boolean result = service.acceptRequest(request);
@@ -223,11 +227,14 @@ class GeographicalTaxiRequestAcceptanceTest {
         // Arrange
         assertTrue(taxi.acceptRequest(REQUEST));
 
-        GeographicalTransportationRequest newRequest =
-                new GeographicalTransportationRequest(
+
+        TripRequest newRequest =
+                new TripRequest(
                         new RequestId("request-2"),
                         A,
-                        B
+                        B,
+                        List.of(),
+                        List.of()
                 );
 
         // Act

@@ -6,15 +6,13 @@ import jason.asSemantics.Message;
 import jason.asSyntax.Literal;
 import jason.infra.local.BaseLocalMAS;
 import jason.infra.local.LocalAgArch;
-import model.request.GeographicalTransportationRequest;
+import model.trip.TripRequest;
 
 public class JasonTaxiRequestDispatcher
         implements GeographicalTaxiRequestDispatcher {
 
     @Override
-    public boolean dispatch(
-            GeographicalTransportationRequest request
-    ) {
+    public boolean dispatch(TripRequest request) {
 
         return sendToTaxi(
                 GeographicalRequestMessageTranslator

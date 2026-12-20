@@ -4,9 +4,9 @@ package infra.controller.translator.perception;
 
 import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
-import model.request.GeographicalTransportationRequest;
 import model.taxi.TaxiStatus;
 import model.taxi.TaxiTransportationSnapshot;
+import model.trip.TripRequest;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +30,7 @@ public final class TransportationPerceptTranslator {
         );
     }
     private static Literal createCurrentRequestPercept(
-            GeographicalTransportationRequest request
+            TripRequest request
     ) {
 
         return ASSyntax.createLiteral(

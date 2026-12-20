@@ -5,7 +5,7 @@ package model.service;
 import model.city.AStar;
 import model.city.Edge;
 import model.city.RoadNetwork;
-import model.request.GeographicalTransportationRequest;
+import model.trip.TripRequest;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,9 +27,13 @@ public final class RoadNetworkService {
 
     public boolean isRequestFeasible(
             long taxiPosition,
-            GeographicalTransportationRequest request
+            TripRequest request
     ) {
         Objects.requireNonNull(request);
+
+        if (!request.stops().isEmpty()) {
+            return false;
+        }
 
         long pickup = request.pickupNodeId();
         long destination = request.destinationNodeId();

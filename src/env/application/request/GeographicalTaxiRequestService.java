@@ -1,11 +1,11 @@
 package application.request;
 
 
-import model.request.GeographicalTransportationRequest;
 import model.service.RoadNetworkService;
 import model.taxi.Taxi;
 import model.taxi.TaxiSnapshot;
 import model.taxi.TaxiStatus;
+import model.trip.TripRequest;
 
 public class GeographicalTaxiRequestService {
 
@@ -23,9 +23,7 @@ public class GeographicalTaxiRequestService {
         this.dispatcher = dispatcher;
     }
 
-    public boolean processRequest(
-            GeographicalTransportationRequest request
-    ) {
+    public boolean processRequest(TripRequest request) {
         synchronized (taxi) {
 
             TaxiSnapshot snapshot = taxi.getSnapshot();
@@ -45,9 +43,8 @@ public class GeographicalTaxiRequestService {
         }
     }
 
-    public boolean acceptRequest(
-            GeographicalTransportationRequest request
-    ) {
+    public boolean acceptRequest(TripRequest request) {
+
         synchronized (taxi) {
 
             if (!roadNetworkService.isRequestFeasible(

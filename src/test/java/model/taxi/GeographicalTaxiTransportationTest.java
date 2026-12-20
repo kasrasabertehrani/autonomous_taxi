@@ -2,9 +2,9 @@ package model.taxi;
 
 import model.city.Route;
 import model.city.RouteSegment;
-import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
 
+import model.trip.TripRequest;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -21,9 +21,11 @@ class GeographicalTaxiTransportationTest {
     private static final double TAXI_SPEED = 10.0;
     private static final double MOVEMENT_DISTANCE = 100.0;
 
-    private static final GeographicalTransportationRequest REQUEST =
-            new GeographicalTransportationRequest(
-                    new RequestId("request-1"), B, C
+    private static final TripRequest REQUEST =
+            TripRequest.direct(
+                    new RequestId("request-1"),
+                    B,
+                    C
             );
 
     @Test
@@ -373,8 +375,8 @@ class GeographicalTaxiTransportationTest {
         // Arrange
         Taxi taxi = new Taxi(A);
 
-        GeographicalTransportationRequest secondRequest =
-                new GeographicalTransportationRequest(
+        TripRequest secondRequest =
+                TripRequest.direct(
                         new RequestId("request-2"),
                         A,
                         B
@@ -415,18 +417,19 @@ class GeographicalTaxiTransportationTest {
 
     @Test
     void shouldRecordMostRecentlyCompletedRequest() {
+
         // Arrange
         Taxi taxi = new Taxi(A, TAXI_SPEED);
 
-        GeographicalTransportationRequest firstRequest =
-                new GeographicalTransportationRequest(
+        TripRequest firstRequest =
+                TripRequest.direct(
                         new RequestId("request-1"),
                         A,
                         B
                 );
 
-        GeographicalTransportationRequest secondRequest =
-                new GeographicalTransportationRequest(
+        TripRequest secondRequest =
+                TripRequest.direct(
                         new RequestId("request-2"),
                         B,
                         C
@@ -509,5 +512,52 @@ class GeographicalTaxiTransportationTest {
 
         assertEquals(to, taxi.getCurrentNode());
         assertFalse(taxi.isMoving());
+    }
+    @Test
+    void shouldIncludeAcceptedTripRequestInSnapshot() {
+
+        // Arrange
+        Taxi taxi = new Taxi(A);
+
+        assertTrue(taxi.acceptRequest(REQUEST));
+
+        // Act
+        TaxiSnapshot snapshot = taxi.getSnapshot();
+
+        // Assert
+        assertEquals(
+                new TaxiTransportationSnapshot(
+                        TaxiStatus.GOING_TO_PICKUP,
+                        Optional.of(REQUEST)
+                ),
+                snapshot.transportation()
+        );
+    }
+    @Test
+    void shouldNotReplaceAcceptedTripRequest() {
+
+        // Arrange
+        Taxi taxi = new Taxi(A);
+
+        TripRequest replacement = TripRequest.direct(
+                new RequestId("request-2"),
+                A,
+                C
+        );
+
+        assertTrue(taxi.acceptRequest(REQUEST));
+
+        // Act
+        boolean result = taxi.acceptRequest(replacement);
+
+        // Assert
+        assertFalse(result);
+
+        assertEquals(
+                Optional.of(REQUEST),
+                taxi.getCurrentRequest()
+        );
+
+        assertFalse(taxi.isAvailable());
     }
 }
