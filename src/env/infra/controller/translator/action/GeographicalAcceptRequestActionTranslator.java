@@ -4,15 +4,15 @@ package infra.controller.translator.action;
 
 import jason.asSyntax.StringTerm;
 import jason.asSyntax.Structure;
-import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
+import model.trip.TripRequest;
 
 public final class GeographicalAcceptRequestActionTranslator {
 
     private GeographicalAcceptRequestActionTranslator() {
     }
 
-    public static GeographicalTransportationRequest toRequest(
+    public static TripRequest toRequest(
             Structure action
     ) {
 
@@ -37,7 +37,7 @@ public final class GeographicalAcceptRequestActionTranslator {
                 action.getTerm(2)
         );
 
-        return new GeographicalTransportationRequest(
+        return TripRequest.direct(
                 new RequestId(id.getString()),
                 pickup,
                 destination

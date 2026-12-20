@@ -2,8 +2,8 @@ package model.taxi;
 
 import model.city.Route;
 import model.city.RouteSegment;
-import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
+import model.trip.TripRequest;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -21,7 +21,7 @@ public class Taxi {
     private Movement activeMovement;
 
 
-    private GeographicalTransportationRequest currentRequest;
+    private TripRequest currentRequest;
     private boolean passengerOnBoard;
     private RequestId lastCompletedRequestId;
 
@@ -122,9 +122,8 @@ public class Taxi {
 
 
     public synchronized boolean acceptRequest(
-            GeographicalTransportationRequest request
+            TripRequest request
     ) {
-
         Objects.requireNonNull(request);
 
         if (!isAvailable() || isMoving()) {
@@ -197,8 +196,7 @@ public class Taxi {
         return passengerOnBoard;
     }
 
-    public synchronized Optional<GeographicalTransportationRequest>
-    getCurrentRequest() {
+    public synchronized Optional<TripRequest> getCurrentRequest() {
 
         return Optional.ofNullable(currentRequest);
     }

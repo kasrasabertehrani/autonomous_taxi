@@ -10,11 +10,11 @@ import jason.asSyntax.Structure;
 import model.city.Node;
 import model.city.Route;
 import model.city.RouteSegment;
-import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
 import model.taxi.Movement;
 import model.taxi.TaxiSnapshot;
 
+import model.trip.TripRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -120,8 +120,12 @@ class GeographicalTaxiEnvironmentTest {
 
         // Arrange
         RequestId requestId = new RequestId("request-1");
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(requestId, B, C);
+
+        TripRequest request = TripRequest.direct(
+                requestId,
+                B,
+                C
+        );
 
         // 1. Verify initial state
         assertTrue(runtime.taxi().isAvailable());
@@ -342,12 +346,13 @@ class GeographicalTaxiEnvironmentTest {
     void shouldRejectNewRequestWhenTaxiHasAcceptedRequest() {
 
         // Arrange
-        GeographicalTransportationRequest originalRequest =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
+        TripRequest originalRequest = new TripRequest(
+                new RequestId("request-1"),
+                B,
+                C,
+                List.of(),
+                List.of()
+        );
 
         assertTrue(runtime.taxi().acceptRequest(originalRequest));
 
@@ -376,14 +381,22 @@ class GeographicalTaxiEnvironmentTest {
 
     @Test
     void shouldRejectPickupActionAtIncorrectNode() {
+        TripRequest originalRequest = new TripRequest(
+                new RequestId("request-1"),
+                B,
+                C,
+                List.of(),
+                List.of()
+        );
 
         // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        B,
-                        C
-                );
+        TripRequest request = new TripRequest(
+                new RequestId("request-1"),
+                B,
+                C,
+                List.of(),
+                List.of()
+        );
 
         assertTrue(runtime.taxi().acceptRequest(request));
 
@@ -406,12 +419,13 @@ class GeographicalTaxiEnvironmentTest {
     void shouldRejectDropoffActionAtIncorrectNode() {
 
         // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        A,
-                        B
-                );
+        TripRequest request = new TripRequest(
+                new RequestId("request-1"),
+                A,
+                B,
+                List.of(),
+                List.of()
+        );
 
         assertTrue(runtime.taxi().acceptRequest(request));
         assertTrue(runtime.taxi().pickup());
@@ -584,8 +598,13 @@ class GeographicalTaxiEnvironmentTest {
             throws Exception {
 
         // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(new RequestId("request-1"), A, C);
+        TripRequest request = new TripRequest(
+                new RequestId("request-1"),
+                A,
+                C,
+                List.of(),
+                List.of()
+        );
 
         assertTrue(runtime.taxi().acceptRequest(request));
         Structure action = ASSyntax.parseStructure(actionSource);
@@ -603,8 +622,13 @@ class GeographicalTaxiEnvironmentTest {
             throws Exception {
 
         // Arrange
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(new RequestId("request-1"), A, B);
+        TripRequest request = new TripRequest(
+                new RequestId("request-1"),
+                A,
+                B,
+                List.of(),
+                List.of()
+        );
 
         assertTrue(runtime.taxi().acceptRequest(request));
         assertTrue(runtime.taxi().pickup());
@@ -838,7 +862,7 @@ class GeographicalTaxiEnvironmentTest {
     }
 
     private void assertCurrentRequestPercept(
-            GeographicalTransportationRequest request
+            TripRequest request
     ) {
 
         Literal expected = ASSyntax.createLiteral(

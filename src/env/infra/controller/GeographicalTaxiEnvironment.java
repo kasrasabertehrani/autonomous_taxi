@@ -14,9 +14,9 @@ import jason.asSyntax.Literal;
 
 import jason.asSyntax.Structure;
 import jason.environment.Environment;
-import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
 import model.taxi.TaxiSnapshot;
+import model.trip.TripRequest;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -123,7 +123,7 @@ public class GeographicalTaxiEnvironment extends Environment {
 
             try {
 
-                GeographicalTransportationRequest request =
+                TripRequest request =
                         GeographicalAcceptRequestActionTranslator
                                 .toRequest(action);
 
@@ -167,12 +167,11 @@ public class GeographicalTaxiEnvironment extends Environment {
 
     private boolean submitDemoRequest() {
 
-        GeographicalTransportationRequest request =
-                new GeographicalTransportationRequest(
-                        new RequestId("request-1"),
-                        10846511251L,
-                        9061554485L
-                );
+        TripRequest request = TripRequest.direct(
+                new RequestId("request-1"),
+                10909229114L,
+                14098652913L
+        );
 
         return runtime.requestService()
                 .processRequest(request);

@@ -5,12 +5,13 @@ package model.service;
 import model.city.AStar;
 import model.city.Node;
 import model.city.RoadNetwork;
-import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
 
+import model.trip.TripRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -43,14 +44,13 @@ class RoadNetworkServiceTest {
         );
     }
 
-    private GeographicalTransportationRequest createRequest(
-            long pickup,
-            long destination
-    ) {
-        return new GeographicalTransportationRequest(
+    private TripRequest createRequest(long pickup, long destination) {
+        return new TripRequest(
                 new RequestId("request-1"),
                 pickup,
-                destination
+                destination,
+                List.of(),
+                List.of()
         );
     }
 
@@ -103,5 +103,23 @@ class RoadNetworkServiceTest {
         var request = createRequest(A, C);
 
         assertTrue(service.isRequestFeasible(A, request));
+    }
+    @Test
+    void shouldRejectMultiStopRequestUntilSupported() {
+
+        // Arrange
+        TripRequest request = new TripRequest(
+                new RequestId("request-1"),
+                A,
+                C,
+                List.of(B),
+                List.of()
+        );
+
+        // Act
+        boolean result = service.isRequestFeasible(A, request);
+
+        // Assert
+        assertFalse(result);
     }
 }

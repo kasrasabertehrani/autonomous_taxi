@@ -1,6 +1,5 @@
 package model.trip;
 
-import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
 
 import java.util.ArrayList;
@@ -8,11 +7,7 @@ import java.util.List;
 import java.util.Objects;
 
 
-/*
-Customer requests including pickup, destination and stops during the trip.
-The stops might include constraints between them requested by the customer.
-The stops without constraints might be visited in any order.
- */
+
 public record TripRequest(
         RequestId requestId,
         long pickupNodeId,
@@ -39,11 +34,8 @@ public record TripRequest(
         }
     }
 
-    // A trip plan without stops in between.
-    public static TripRequest direct(GeographicalTransportationRequest request) {
-        return new TripRequest(request.requestId(), request.pickupNodeId(),
-                request.destinationNodeId(), List.of(), List.of());
-    }
+
+
     public static TripRequest direct(
             RequestId requestId,
             long pickupNodeId,

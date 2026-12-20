@@ -7,10 +7,10 @@ import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
 import jason.infra.local.LocalAgArch;
 
-import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
 
 import model.taxi.Movement;
+import model.trip.TripRequest;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -54,12 +54,13 @@ class GeographicalTaxiTransportationIntegrationTest {
 
             RequestId requestId = new RequestId("request-1");
 
-            GeographicalTransportationRequest request =
-                    new GeographicalTransportationRequest(
-                            requestId,
-                            B,
-                            C
-                    );
+            TripRequest request = new TripRequest(
+                    requestId,
+                    B,
+                    C,
+                    List.of(),
+                    List.of()
+            );
 
             // Act
             assertTrue(
@@ -287,12 +288,13 @@ class GeographicalTaxiTransportationIntegrationTest {
                                     && agentBelieves(taxi, availableStatus)
                     );
 
-            GeographicalTransportationRequest firstRequest =
-                    new GeographicalTransportationRequest(
-                            new RequestId("request-1"),
-                            B,
-                            C
-                    );
+            TripRequest firstRequest = new TripRequest(
+                    new RequestId("request-1"),
+                    B,
+                    C,
+                    List.of(),
+                    List.of()
+            );
 
             assertTrue(
                     runtime.requestService()
@@ -318,12 +320,13 @@ class GeographicalTaxiTransportationIntegrationTest {
                     .getActiveMovement()
                     .orElseThrow();
 
-            GeographicalTransportationRequest secondRequest =
-                    new GeographicalTransportationRequest(
-                            new RequestId("request-2"),
-                            A,
-                            B
-                    );
+            TripRequest secondRequest = new TripRequest(
+                    new RequestId("request-2"),
+                    A,
+                    B,
+                    List.of(),
+                    List.of()
+            );
 
             // Act
             assertFalse(
@@ -412,12 +415,13 @@ class GeographicalTaxiTransportationIntegrationTest {
                                     && agentBelieves(taxi, availableStatus)
                     );
 
-            GeographicalTransportationRequest request =
-                    new GeographicalTransportationRequest(
-                            new RequestId("request-1"),
-                            B,
-                            unreachableDestination
-                    );
+            TripRequest request = new TripRequest(
+                    new RequestId("request-1"),
+                    B,
+                    unreachableDestination,
+                    List.of(),
+                    List.of()
+            );
 
             // Act
             assertFalse(
@@ -543,12 +547,13 @@ class GeographicalTaxiTransportationIntegrationTest {
 
             RequestId firstId = new RequestId("request-1");
 
-            GeographicalTransportationRequest firstRequest =
-                    new GeographicalTransportationRequest(
-                            firstId,
-                            B,
-                            C
-                    );
+            TripRequest firstRequest = new TripRequest(
+                    firstId,
+                    B,
+                    C,
+                    List.of(),
+                    List.of()
+            );
 
             assertTrue(
                     runtime.requestService()
@@ -604,12 +609,13 @@ class GeographicalTaxiTransportationIntegrationTest {
 
             RequestId secondId = new RequestId("request-2");
 
-            GeographicalTransportationRequest secondRequest =
-                    new GeographicalTransportationRequest(
-                            secondId,
-                            C,
-                            B
-                    );
+            TripRequest secondRequest = new TripRequest(
+                    secondId,
+                    C,
+                    B,
+                    List.of(),
+                    List.of()
+            );
 
             assertTrue(
                     runtime.requestService()

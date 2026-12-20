@@ -1,11 +1,11 @@
 package model.taxi;
 
-import model.request.GeographicalTransportationRequest;
+import model.trip.TripRequest;
 
 import java.util.Optional;
 
 public record TaxiTransportationSnapshot(
         TaxiStatus status,
-        Optional<GeographicalTransportationRequest> currentRequest
+        Optional<TripRequest> currentRequest
 ) {
 }

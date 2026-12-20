@@ -9,15 +9,18 @@ import jason.asSyntax.Literal;
 import jason.infra.local.BaseLocalMAS;
 import jason.infra.local.LocalAgArch;
 
-import model.request.GeographicalTransportationRequest;
+
 import model.request.RequestId;
 
+import model.trip.TripRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -27,12 +30,13 @@ class GeographicalTaxiRequestDispatcherTest {
     private static final long PICKUP = 2400707716L;
     private static final long DESTINATION = 1455212850L;
 
-    private static final GeographicalTransportationRequest REQUEST =
-            new GeographicalTransportationRequest(
-                    new RequestId("request-1"),
-                    PICKUP,
-                    DESTINATION
-            );
+    TripRequest REQUEST = new TripRequest(
+            new RequestId("request-1"),
+            PICKUP,
+            DESTINATION,
+            List.of(),
+            List.of()
+    );
 
     private GeographicalTaxiRequestDispatcher dispatcher;
     private BaseLocalMAS runner;

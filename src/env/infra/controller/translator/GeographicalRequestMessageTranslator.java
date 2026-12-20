@@ -1,18 +1,15 @@
 package infra.controller.translator;
 
-
 import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
-import model.request.GeographicalTransportationRequest;
+import model.trip.TripRequest;
 
 public final class GeographicalRequestMessageTranslator {
 
     private GeographicalRequestMessageTranslator() {
     }
 
-    public static Literal toLiteral(
-            GeographicalTransportationRequest request
-    ) {
+    public static Literal toLiteral(TripRequest request) {
 
         return ASSyntax.createLiteral(
                 "request_transportation",

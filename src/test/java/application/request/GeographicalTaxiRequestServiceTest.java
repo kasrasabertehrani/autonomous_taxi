@@ -3,12 +3,12 @@ package application.request;
 
 import model.city.Route;
 import model.city.RouteSegment;
-import model.request.GeographicalTransportationRequest;
 import model.request.RequestId;
 import model.service.RoadNetworkService;
 import model.taxi.Taxi;
 import model.taxi.TaxiSnapshot;
 
+import model.trip.TripRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,18 +25,22 @@ class GeographicalTaxiRequestServiceTest {
     private static final long B = 2L;
     private static final long C = 3L;
 
-    private static final GeographicalTransportationRequest REQUEST =
-            new GeographicalTransportationRequest(
+    private static final TripRequest REQUEST =
+            new TripRequest(
                     new RequestId("request-1"),
                     B,
-                    C
+                    C,
+                    List.of(),
+                    List.of()
             );
 
-    private static final GeographicalTransportationRequest SECOND_REQUEST =
-            new GeographicalTransportationRequest(
+    private static final TripRequest SECOND_REQUEST =
+            new TripRequest(
                     new RequestId("request-2"),
                     A,
-                    B
+                    B,
+                    List.of(),
+                    List.of()
             );
 
     private Taxi taxi;
