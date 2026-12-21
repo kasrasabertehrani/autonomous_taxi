@@ -1,8 +1,11 @@
 package infra.controller;
 
+import application.demand.DemandScheduleProvider;
 import infra.bootstrap.SimulationRuntime;
 
 import infra.controller.dispatcher.JasonTaxiRequestDispatcher;
+import infra.demand.DemandScenarios;
+import infra.demand.ScriptedDemandScheduleProvider;
 import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
 import jason.infra.local.LocalAgArch;
@@ -707,6 +710,123 @@ class GeographicalTaxiTransportationIntegrationTest {
                                     && !agentBelieves(taxi, moving)
                                     && !agentBelieves(taxi, transportingStatus)
                     );
+        }
+    }
+
+    @Test
+    void shouldAutonomouslyServeScheduledCustomer()
+            throws Exception {
+
+        // Arrange
+        DemandScheduleProvider provider =
+                new ScriptedDemandScheduleProvider(
+                        DemandScenarios.basicTransportation()
+                );
+
+        TripRequest expectedRequest =
+                provider.load()
+                        .requests()
+                        .getFirst()
+                        .request();
+
+        try (SimulationRuntime runtime = createRuntime(provider);
+             JasonTestRunner runner = createRunner(runtime)) {
+
+            LocalAgArch taxi = startAgent(runner, TAXI_CONFIG);
+
+            Literal initialPosition = ASSyntax.createLiteral(
+                    "position",
+                    ASSyntax.createNumber(A)
+            );
+
+            Literal availableStatus =
+                    ASSyntax.parseLiteral(
+                            "taxi_state(available)"
+                    );
+
+            // Wait until the agent is ready
+            await()
+                    .atMost(AGENT_TIMEOUT)
+                    .until(() ->
+                            agentBelieves(taxi, initialPosition)
+                                    && agentBelieves(
+                                    taxi,
+                                    availableStatus
+                            )
+                    );
+
+            // Before scheduled release time
+            runtime.clock().tick(4.0);
+
+            assertTrue(
+                    runtime.taxi()
+                            .getCurrentRequest()
+                            .isEmpty()
+            );
+
+            assertFalse(runtime.taxi().isMoving());
+
+            // Release customer at simulation time 5 seconds
+            runtime.clock().tick(1.0);
+
+            // Wait for autonomous acceptance and navigation
+            await()
+                    .atMost(AGENT_TIMEOUT)
+                    .until(() ->
+                            runtime.taxi()
+                                    .getCurrentRequest()
+                                    .equals(Optional.of(expectedRequest))
+                                    && runtime.taxi().isMoving()
+                                    && !runtime.taxi().hasPassenger()
+                    );
+
+            // Complete route towards pickup
+            runtime.clock().tick(3600.0);
+
+            // Wait for passenger pickup and departure
+            await()
+                    .atMost(AGENT_TIMEOUT)
+                    .until(() ->
+                            runtime.taxi().hasPassenger()
+                                    && runtime.taxi().isMoving()
+                    );
+
+            assertEquals(
+                    expectedRequest.pickupNodeId(),
+                    runtime.taxi().getCurrentNode()
+            );
+
+            // Complete route towards destination
+            runtime.clock().tick(3600.0);
+
+            // Wait for autonomous drop-off
+            await()
+                    .atMost(AGENT_TIMEOUT)
+                    .until(() ->
+                            runtime.taxi()
+                                    .getLastCompletedRequestId()
+                                    .equals(
+                                            Optional.of(
+                                                    expectedRequest.requestId()
+                                            )
+                                    )
+                    );
+
+            // Assert
+            assertEquals(
+                    expectedRequest.destinationNodeId(),
+                    runtime.taxi().getCurrentNode()
+            );
+
+            assertTrue(runtime.taxi().isAvailable());
+            assertFalse(runtime.taxi().isMoving());
+            assertFalse(runtime.taxi().hasPassenger());
+
+            assertTrue(
+                    runtime.taxi()
+                            .getCurrentRequest()
+                            .isEmpty()
+            );
         }
     }
 

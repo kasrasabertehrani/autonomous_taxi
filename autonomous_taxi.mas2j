@@ -5,7 +5,7 @@ MAS autonomous_taxi {
     environment: infra.controller.GeographicalTaxiEnvironment
 
     agents:
-        taxi taxi.asl [goals="initialize_demo"];
+        taxi taxi.asl;
 
     aslSourcePath: "src/agt";
 }

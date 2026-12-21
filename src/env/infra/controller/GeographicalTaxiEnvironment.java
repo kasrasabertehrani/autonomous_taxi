@@ -2,6 +2,7 @@ package infra.controller;
 
 
 
+import application.demand.DemandScheduleProvider;
 import infra.bootstrap.SimulationBootstrap;
 import infra.bootstrap.SimulationRuntime;
 
@@ -10,11 +11,12 @@ import infra.controller.translator.action.FollowRouteActionTranslator;
 import infra.controller.translator.action.GeographicalAcceptRequestActionTranslator;
 import infra.controller.translator.perception.PositionPerceptTranslator;
 import infra.controller.translator.perception.TransportationPerceptTranslator;
+import infra.demand.DemandScenarios;
+import infra.demand.ScriptedDemandScheduleProvider;
 import jason.asSyntax.Literal;
 
 import jason.asSyntax.Structure;
 import jason.environment.Environment;
-import model.request.RequestId;
 import model.taxi.TaxiSnapshot;
 import model.trip.TripRequest;
 
@@ -39,12 +41,18 @@ public class GeographicalTaxiEnvironment extends Environment {
 
         try {
 
+            DemandScheduleProvider demandProvider =
+                    new ScriptedDemandScheduleProvider(
+                            DemandScenarios.basicTransportation()
+                    );
+
             runtime = new SimulationBootstrap()
                     .initializeWithView(
                             "/filtered_map.osm",
                             9168219141L,
                             10.0,
                             16,
+                            demandProvider,
                             () -> {}
                     );
 
@@ -99,11 +107,6 @@ public class GeographicalTaxiEnvironment extends Environment {
             return false;
         }
 
-        if (action.getFunctor().equals("submit_demo_request")
-                && action.getArity() == 0) {
-
-            return submitDemoRequest();
-        }
         if ("follow_route".equals(action.getFunctor())) {
 
             try {
@@ -165,17 +168,6 @@ public class GeographicalTaxiEnvironment extends Environment {
         }
     }
 
-    private boolean submitDemoRequest() {
-
-        TripRequest request = TripRequest.direct(
-                new RequestId("request-1"),
-                10909229114L,
-                14098652913L
-        );
-
-        return runtime.requestService()
-                .processRequest(request);
-    }
 
 
     public List<Long> findPath(long start, long destination) {

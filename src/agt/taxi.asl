@@ -1,11 +1,3 @@
-// Temporary demonstration initialization
-
-+!initialize_demo
-    <-
-        .wait(position(_));
-        .wait(taxi_state(available));
-        submit_demo_request.
-
 
 +request_transportation(Id, Pickup, Destination)
     [source(taxi_service)]

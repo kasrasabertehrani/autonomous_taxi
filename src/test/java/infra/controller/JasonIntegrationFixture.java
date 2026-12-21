@@ -2,6 +2,7 @@ package infra.controller;
 
 
 
+import application.demand.DemandScheduleProvider;
 import infra.bootstrap.SimulationBootstrap;
 import infra.bootstrap.SimulationRuntime;
 import jason.asSemantics.Unifier;
@@ -32,6 +33,18 @@ final class JasonIntegrationFixture {
     static SimulationRuntime createRuntime() throws Exception {
         return new SimulationBootstrap().initialize(
                 "/filtered_map.osm", A, TAXI_SPEED, 50);
+    }
+    static SimulationRuntime createRuntime(
+            DemandScheduleProvider demandProvider
+    ) throws Exception {
+
+        return new SimulationBootstrap().initialize(
+                "/filtered_map.osm",
+                A,
+                TAXI_SPEED,
+                50,
+                demandProvider
+        );
     }
 
     static JasonTestRunner createRunner(SimulationRuntime runtime) {
