@@ -1,9 +1,12 @@
 package infra.bootstrap;
 
 import application.clock.SimulationClock;
+import application.demand.DemandReplayService;
+import application.demand.DemandScheduleProvider;
 import application.movement.TaxiMovementService;
 import application.network.RoadNetworkBuilder;
 import application.request.GeographicalTaxiRequestService;
+
 import infra.controller.dispatcher.JasonTaxiRequestDispatcher;
 import infra.utils.OsmMapDataSource;
 import infra.scheduler.SimulationScheduler;
@@ -11,12 +14,18 @@ import infra.view.SimulationWindow;
 
 import model.city.AStar;
 import model.city.RoadNetwork;
+import model.demand.DemandSchedule;
 import model.service.RoadNetworkService;
 import model.taxi.Taxi;
 
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 public class SimulationBootstrap {
+
+    private static final DemandScheduleProvider EMPTY_DEMAND_PROVIDER =
+            () -> new DemandSchedule(List.of());
 
     public SimulationRuntime initialize(
             String mapResource,
@@ -30,6 +39,24 @@ public class SimulationBootstrap {
                 initialNodeId,
                 taxiSpeed,
                 tickIntervalMillis,
+                EMPTY_DEMAND_PROVIDER
+        );
+    }
+
+    public SimulationRuntime initialize(
+            String mapResource,
+            long initialNodeId,
+            double taxiSpeed,
+            long tickIntervalMillis,
+            DemandScheduleProvider demandProvider
+    ) throws Exception {
+
+        return initialize(
+                mapResource,
+                initialNodeId,
+                taxiSpeed,
+                tickIntervalMillis,
+                demandProvider,
                 Optional.empty()
         );
     }
@@ -42,11 +69,31 @@ public class SimulationBootstrap {
             Runnable onUserClose
     ) throws Exception {
 
+        return initializeWithView(
+                mapResource,
+                initialNodeId,
+                taxiSpeed,
+                tickIntervalMillis,
+                EMPTY_DEMAND_PROVIDER,
+                onUserClose
+        );
+    }
+
+    public SimulationRuntime initializeWithView(
+            String mapResource,
+            long initialNodeId,
+            double taxiSpeed,
+            long tickIntervalMillis,
+            DemandScheduleProvider demandProvider,
+            Runnable onUserClose
+    ) throws Exception {
+
         return initialize(
                 mapResource,
                 initialNodeId,
                 taxiSpeed,
                 tickIntervalMillis,
+                demandProvider,
                 Optional.of(onUserClose)
         );
     }
@@ -56,6 +103,7 @@ public class SimulationBootstrap {
             long initialNodeId,
             double taxiSpeed,
             long tickIntervalMillis,
+            DemandScheduleProvider demandProvider,
             Optional<Runnable> onUserClose
     ) throws Exception {
 
@@ -114,7 +162,22 @@ public class SimulationBootstrap {
 
         clock.addListener(movementService);
 
-        // 6. Construct scheduler
+        // 6. Load and configure customer demand
+
+        DemandSchedule demandSchedule =
+                Objects.requireNonNull(demandProvider)
+                        .load();
+
+        DemandReplayService demandReplayService =
+                new DemandReplayService(
+                        demandSchedule,
+                        clock,
+                        requestService
+                );
+
+        clock.addListener(demandReplayService);
+
+        // 7. Construct scheduler
 
         SimulationScheduler scheduler =
                 new SimulationScheduler(
@@ -122,7 +185,7 @@ public class SimulationBootstrap {
                         tickIntervalMillis
                 );
 
-        // 7. Configure optional view
+        // 8. Configure optional view
 
         Optional<SimulationWindow> window =
                 Optional.empty();
@@ -144,7 +207,7 @@ public class SimulationBootstrap {
                     )
             );
 
-            // 8. Return assembled simulation
+            // 9. Return assembled simulation
 
             return new SimulationRuntime(
                     roadNetwork,

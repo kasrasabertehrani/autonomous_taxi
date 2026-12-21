@@ -2,11 +2,21 @@ package infra.bootstrap;
 
 
 
+import application.demand.DemandScheduleProvider;
+import infra.demand.DemandScenarios;
+import infra.demand.ScriptedDemandScheduleProvider;
 import infra.view.SimulationWindow;
+import jason.asSemantics.Message;
+import jason.asSyntax.ASSyntax;
+import jason.asSyntax.Literal;
+import jason.infra.local.BaseLocalMAS;
+import jason.infra.local.LocalAgArch;
 import model.city.RoadNetwork;
 import model.taxi.Movement;
 import model.taxi.Taxi;
+import model.trip.TripRequest;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 import java.util.List;
@@ -238,6 +248,119 @@ class SimulationBootstrapTest {
 
             // Assert
             assertSame(failure, actualFailure);
+        }
+    }
+    @Test
+    void shouldWireDemandReplayServiceToSimulationClock()
+            throws Exception {
+
+        // Arrange
+        DemandScheduleProvider provider =
+                spy(
+                        new ScriptedDemandScheduleProvider(
+                                DemandScenarios.basicTransportation()
+                        )
+                );
+
+        BaseLocalMAS runner = mock(BaseLocalMAS.class);
+        LocalAgArch taxiAgent = mock(LocalAgArch.class);
+
+        when(runner.getAg("taxi")).thenReturn(taxiAgent);
+        when(taxiAgent.isRunning()).thenReturn(true);
+
+        try (MockedStatic<BaseLocalMAS> mockedMAS =
+                     mockStatic(BaseLocalMAS.class)) {
+
+            mockedMAS.when(BaseLocalMAS::getRunner)
+                    .thenReturn(runner);
+
+            try (SimulationRuntime runtime =
+                         bootstrap.initialize(
+                                 MAP_RESOURCE,
+                                 INITIAL_NODE,
+                                 TAXI_SPEED,
+                                 TICK_INTERVAL,
+                                 provider
+                         )) {
+
+                verify(provider, times(1)).load();
+
+                // Before release time
+                runtime.clock().tick(4.0);
+
+                verify(taxiAgent, never())
+                        .receiveMsg(any(Message.class));
+
+                // Reach scheduled release time
+                runtime.clock().tick(1.0);
+
+                ArgumentCaptor<Message> captor =
+                        ArgumentCaptor.forClass(Message.class);
+
+                verify(taxiAgent).receiveMsg(captor.capture());
+
+                TripRequest expectedRequest =
+                        DemandScenarios.basicTransportation()
+                                .get(0)
+                                .request();
+
+                Literal expectedContent = ASSyntax.createLiteral(
+                        "request_transportation",
+                        ASSyntax.createString(
+                                expectedRequest.requestId().id()
+                        ),
+                        ASSyntax.createNumber(
+                                expectedRequest.pickupNodeId()
+                        ),
+                        ASSyntax.createNumber(
+                                expectedRequest.destinationNodeId()
+                        )
+                );
+
+                assertEquals(
+                        expectedContent,
+                        captor.getValue().getPropCont()
+                );
+
+                // Verify that the request is not released again
+                runtime.clock().tick(1.0);
+
+                verify(taxiAgent, times(1))
+                        .receiveMsg(any(Message.class));
+
+                verify(provider, times(1)).load();
+            }
+        }
+    }
+    @Test
+    void shouldInitializeWithoutAutomaticDemandByDefault()
+            throws Exception {
+
+        try (MockedStatic<BaseLocalMAS> mockedMAS =
+                     mockStatic(BaseLocalMAS.class)) {
+
+            try (SimulationRuntime runtime =
+                         bootstrap.initialize(
+                                 MAP_RESOURCE,
+                                 INITIAL_NODE,
+                                 TAXI_SPEED,
+                                 TICK_INTERVAL
+                         )) {
+
+                // Act
+                runtime.clock().tick(3600.0);
+
+                // Assert
+                mockedMAS.verifyNoInteractions();
+
+                assertTrue(runtime.taxi().isAvailable());
+
+                assertTrue(
+                        runtime.taxi()
+                                .getCurrentRequest()
+                                .isEmpty()
+                );
+            }
         }
     }
 
