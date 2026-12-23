@@ -494,4 +494,268 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                 completedBatch("request-3", "request-2", "request-1")
         );
     }
+    @Test
+    void shouldSelectOnlyAvailableCustomer()
+            throws Exception {
+
+        assertRevenueSelection(
+                selectedCustomer("request-1"),
+                List.of("request-1"),
+                estimate("request-1", 12.0, 600.0)
+        );
+    }
+    @Test
+    void shouldSelectCustomerWithHighestRevenueRate()
+            throws Exception {
+
+        assertRevenueSelection(
+                selectedCustomer("request-2"),
+
+                List.of(
+                        "request-1",
+                        "request-2",
+                        "request-3"
+                ),
+
+                estimate("request-1", 24.0, 960.0),
+                estimate("request-2", 10.0, 300.0),
+                estimate("request-3", 16.0, 600.0)
+        );
+    }
+    @Test
+    void shouldPreferShorterJourneyWhenRevenueRatesAreEqual()
+            throws Exception {
+
+        assertRevenueSelection(
+                selectedCustomer("request-2"),
+
+                List.of(
+                        "request-1",
+                        "request-2"
+                ),
+
+                estimate("request-1", 20.0, 600.0),
+                estimate("request-2", 10.0, 300.0)
+        );
+    }
+    @Test
+    void shouldIgnoreEstimatesOutsideCurrentCollection()
+            throws Exception {
+
+        assertRevenueSelection(
+                selectedCustomer("request-2"),
+
+                List.of(
+                        "request-1",
+                        "request-2"
+                ),
+
+                estimate("request-1", 12.0, 600.0),
+                estimate("request-2", 15.0, 500.0),
+
+                // Not part of the current collection
+                estimate("request-3", 100.0, 60.0)
+        );
+    }
+    @Test
+    void shouldIgnoreRequestsWithoutValidEstimates()
+            throws Exception {
+
+        assertRevenueSelection(
+                selectedCustomer("request-3"),
+
+                List.of(
+                        "request-1",
+                        "request-2",
+                        "request-3"
+                ),
+
+                // Request 1 has no estimate
+
+                // Request 2 has invalid service time
+                estimate("request-2", 50.0, 0.0),
+
+                // Request 3 has a valid estimate
+                estimate("request-3", 15.0, 600.0)
+        );
+    }
+    @Test
+    void shouldNotSelectCustomerWhenNoValidEstimateExists()
+            throws Exception {
+
+        assertRevenueSelection(
+                ASSyntax.createLiteral(
+                        "no_customer_selected"
+                ),
+
+                List.of(
+                        "request-1",
+                        "request-2"
+                ),
+
+                estimate("request-2", 20.0, 0.0)
+        );
+    }
+    private Literal estimate(
+            String requestId,
+            double fare,
+            double serviceTime
+    ) {
+
+        return ASSyntax.createLiteral(
+                "request_estimate",
+                ASSyntax.createString(requestId),
+                ASSyntax.createNumber(fare),
+                ASSyntax.createNumber(serviceTime)
+        );
+    }
+    private Literal selectedCustomer(String requestId) {
+
+        return ASSyntax.createLiteral(
+                "selected_customer",
+                ASSyntax.createString(requestId)
+        );
+    }
+    private void configureRevenueStrategy(
+            LocalAgArch taxi,
+            Literal... estimates
+    ) {
+
+        Literal strategy = ASSyntax.createLiteral(
+                "selection_strategy",
+                ASSyntax.createAtom("revenue_maximization")
+        );
+
+        sendTestBelief(taxi, strategy);
+
+        for (Literal estimate : estimates) {
+
+            sendTestBelief(taxi, estimate);
+        }
+
+        await()
+                .atMost(TIMEOUT)
+                .until(() ->
+                        agentBelieves(taxi, strategy)
+                                && Arrays.stream(estimates)
+                                .allMatch(estimate ->
+                                        agentBelieves(taxi, estimate)
+                                )
+                );
+    }
+    private void sendTestBelief(
+            LocalAgArch taxi,
+            Literal belief
+    ) {
+
+        taxi.receiveMsg(
+                new Message(
+                        "tell",
+                        "test_driver",
+                        "taxi",
+                        belief
+                )
+        );
+    }
+    private void assertRevenueSelection(
+            Literal expectedOutcome,
+            List<String> requestIds,
+            Literal... estimates
+    ) throws Exception {
+
+        try (SimulationRuntime runtime =
+                     createCollectionRuntime();
+
+             var runner = createRunner(runtime)) {
+
+            // 1. Initialize the agent
+
+            LocalAgArch taxi = startAgent(runner, CONFIG);
+
+            awaitReadyAgent(taxi);
+
+            // 2. Configure strategy and estimates
+
+            configureRevenueStrategy(taxi, estimates);
+
+            // 3. Submit customer requests
+
+            for (String requestId : requestIds) {
+
+                assertTrue(
+                        runtime.requestService()
+                                .processRequest(
+                                        createRequest(requestId)
+                                )
+                );
+            }
+
+            // 4. Wait for the agent to collect all requests
+
+            await()
+                    .atMost(TIMEOUT)
+                    .until(() ->
+                            runtime.timerService().isRunning()
+                                    && agentBelieves(
+                                    taxi,
+                                    collectionState("collecting")
+                            )
+                                    && requestIds.stream()
+                                    .allMatch(id ->
+                                            agentBelieves(
+                                                    taxi,
+                                                    requestBelief(id)
+                                            )
+                                    )
+                    );
+
+            // No customer should be selected before expiration
+
+            Literal anySelectedCustomer =
+                    ASSyntax.parseLiteral(
+                            "selected_customer(_)"
+                    );
+
+            assertFalse(
+                    agentBelieves(taxi, anySelectedCustomer)
+            );
+
+            // 5. Complete the collection window
+
+            runtime.clock().tick(TIMER_DEADLINE);
+
+            // 6. Verify the decision
+
+            await()
+                    .atMost(TIMEOUT)
+                    .until(() ->
+                            runtime.timerService().isCompleted()
+                                    && agentBelieves(
+                                    taxi,
+                                    expectedOutcome
+                            )
+                    );
+
+            // Selection is not acceptance
+
+            assertTrue(runtime.taxi().isAvailable());
+
+            assertTrue(
+                    runtime.taxi()
+                            .getCurrentRequest()
+                            .isEmpty()
+            );
+
+            if (expectedOutcome.getFunctor()
+                    .equals("no_customer_selected")) {
+
+                assertFalse(
+                        agentBelieves(
+                                taxi,
+                                anySelectedCustomer
+                        )
+                );
+            }
+        }
+    }
 }
