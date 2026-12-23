@@ -43,12 +43,10 @@ collection_state(ready).
 
 
 // ==================================================
-// Revenue maximization strategy
+// Candidate filtering
 // ==================================================
 
-@select_revenue_customer[atomic]
-+collection_completed(Requests)
-    : selection_strategy(revenue_maximization)
++!find_eligible_candidates(Requests, Candidates)
     <-
         .findall(
             candidate(Id, Fare, ServiceTime),
@@ -61,33 +59,36 @@ collection_state(ready).
                 & ServiceTime > 0
             ),
             Candidates
-        );
+        ).
+
+
+// ==================================================
+// Revenue maximization strategy
+// ==================================================
+
+@select_revenue_customer[atomic]
++collection_completed(Requests)
+    : selection_strategy(revenue_maximization)
+    <-
+        !find_eligible_candidates(Requests, Candidates);
 
         !select_revenue_customer(Candidates).
 
-
-// No eligible candidates
 
 +!select_revenue_customer([])
     <-
         +no_customer_selected.
 
 
-// Initialize the best candidate
-
 +!select_revenue_customer([First | Remaining])
     <-
         !rank_revenue_candidates(Remaining, First).
 
 
-// All candidates have been evaluated
-
 +!rank_revenue_candidates([], candidate(Id, _, _))
     <-
         +selected_customer(Id).
 
-
-// Compare the next candidate with the current best
 
 +!rank_revenue_candidates(
     [candidate(Id, Fare, Time) | Remaining],
@@ -107,6 +108,92 @@ collection_state(ready).
             )
         } else {
             !rank_revenue_candidates(
+                Remaining,
+                candidate(BestId, BestFare, BestTime)
+            )
+        }.
+
+
+// ==================================================
+// Target income strategy
+// ==================================================
+
+@select_target_income_customer[atomic]
++collection_completed(Requests)
+    : selection_strategy(target_income)
+      & income_target(Target)
+      & earned_income(Earned)
+    <-
+        RemainingIncome = Target - Earned;
+
+        !select_for_target(Requests, RemainingIncome).
+
+
+// Target already achieved
+
++!select_for_target(_, RemainingIncome)
+    : RemainingIncome <= 0
+    <-
+        +income_target_reached.
+
+
+// Target not yet achieved
+
++!select_for_target(Requests, RemainingIncome)
+    : RemainingIncome > 0
+    <-
+        !find_eligible_candidates(Requests, Candidates);
+
+        .findall(
+            candidate(Id, Fare, Time),
+            (
+                .member(candidate(Id, Fare, Time), Candidates)
+                & Fare >= RemainingIncome
+            ),
+            QualifyingCandidates
+        );
+
+        !select_target_candidate(
+            QualifyingCandidates,
+            Candidates
+        ).
+
+
+// No qualifying candidate: maximize revenue rate
+
++!select_target_candidate([], Candidates)
+    <-
+        !select_revenue_customer(Candidates).
+
+
+// At least one qualifying candidate: minimize service time
+
++!select_target_candidate([First | Remaining], _)
+    <-
+        !rank_target_candidates(Remaining, First).
+
+
+// All qualifying candidates have been evaluated
+
++!rank_target_candidates([], candidate(Id, _, _))
+    <-
+        +selected_customer(Id).
+
+
+// Compare the next qualifying candidate with the current best
+
++!rank_target_candidates(
+    [candidate(Id, Fare, Time) | Remaining],
+    candidate(BestId, BestFare, BestTime)
+)
+    <-
+        if (Time < BestTime) {
+            !rank_target_candidates(
+                Remaining,
+                candidate(Id, Fare, Time)
+            )
+        } else {
+            !rank_target_candidates(
                 Remaining,
                 candidate(BestId, BestFare, BestTime)
             )

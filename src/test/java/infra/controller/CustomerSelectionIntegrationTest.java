@@ -596,6 +596,138 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                 estimate("request-2", 20.0, 0.0)
         );
     }
+    @Test
+    void shouldSelectFastestCustomerSatisfyingRemainingIncomeTarget()
+            throws Exception {
+
+        assertTargetIncomeSelection(
+                100.0,
+                85.0,
+
+                selectedCustomer("request-3"),
+
+                List.of(
+                        "request-1",
+                        "request-2",
+                        "request-3"
+                ),
+
+                estimate("request-1", 24.0, 960.0),
+                estimate("request-2", 10.0, 300.0),
+                estimate("request-3", 16.0, 600.0)
+        );
+    }
+    @Test
+    void shouldMaximizeRevenueRateWhenNoCustomerSatisfiesTarget()
+            throws Exception {
+
+        assertTargetIncomeSelection(
+                100.0,
+                50.0,
+
+                selectedCustomer("request-2"),
+
+                List.of(
+                        "request-1",
+                        "request-2",
+                        "request-3"
+                ),
+
+                estimate("request-1", 24.0, 960.0),
+                estimate("request-2", 10.0, 300.0),
+                estimate("request-3", 16.0, 600.0)
+        );
+    }
+    @Test
+    void shouldSelectCustomerThatExactlySatisfiesTarget()
+            throws Exception {
+
+        assertTargetIncomeSelection(
+                100.0,
+                90.0,
+
+                selectedCustomer("request-2"),
+
+                List.of(
+                        "request-1",
+                        "request-2"
+                ),
+
+                estimate("request-1", 9.0, 60.0),
+                estimate("request-2", 10.0, 600.0)
+        );
+    }
+    @Test
+    void shouldNotSelectCustomerWhenIncomeTargetAlreadyReached()
+            throws Exception {
+
+        assertTargetIncomeSelection(
+                100.0,
+                100.0,
+
+                ASSyntax.createLiteral("income_target_reached"),
+
+                List.of(
+                        "request-1",
+                        "request-2"
+                ),
+
+                estimate("request-1", 24.0, 960.0),
+                estimate("request-2", 10.0, 300.0)
+        );
+    }
+    @Test
+    void shouldNotSelectCustomerWhenIncomeExceedsTarget()
+            throws Exception {
+
+        assertTargetIncomeSelection(
+                100.0,
+                110.0,
+
+                ASSyntax.createLiteral("income_target_reached"),
+
+                List.of("request-1"),
+
+                estimate("request-1", 24.0, 960.0)
+        );
+    }
+    @Test
+    void shouldNotSelectInvalidEstimateEvenWhenItSatisfiesTarget()
+            throws Exception {
+
+        assertTargetIncomeSelection(
+                100.0,
+                85.0,
+
+                selectedCustomer("request-2"),
+
+                List.of(
+                        "request-1",
+                        "request-2"
+                ),
+
+                estimate("request-1", 50.0, 0.0),
+                estimate("request-2", 10.0, 300.0)
+        );
+    }
+    @Test
+    void shouldNotSelectCustomerWhenTargetIsUnmetAndNoValidEstimateExists()
+            throws Exception {
+
+        assertTargetIncomeSelection(
+                100.0,
+                85.0,
+
+                ASSyntax.createLiteral("no_customer_selected"),
+
+                List.of(
+                        "request-1",
+                        "request-2"
+                ),
+
+                estimate("request-2", 30.0, 0.0)
+        );
+    }
     private Literal estimate(
             String requestId,
             double fare,
@@ -616,17 +748,24 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                 ASSyntax.createString(requestId)
         );
     }
-    private void configureRevenueStrategy(
+    private void configureSelectionStrategy(
             LocalAgArch taxi,
+            String strategyName,
+            List<Literal> additionalBeliefs,
             Literal... estimates
     ) {
 
         Literal strategy = ASSyntax.createLiteral(
                 "selection_strategy",
-                ASSyntax.createAtom("revenue_maximization")
+                ASSyntax.createAtom(strategyName)
         );
 
         sendTestBelief(taxi, strategy);
+
+        for (Literal belief : additionalBeliefs) {
+
+            sendTestBelief(taxi, belief);
+        }
 
         for (Literal estimate : estimates) {
 
@@ -637,6 +776,12 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                 .atMost(TIMEOUT)
                 .until(() ->
                         agentBelieves(taxi, strategy)
+
+                                && additionalBeliefs.stream()
+                                .allMatch(belief ->
+                                        agentBelieves(taxi, belief)
+                                )
+
                                 && Arrays.stream(estimates)
                                 .allMatch(estimate ->
                                         agentBelieves(taxi, estimate)
@@ -663,6 +808,52 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
             Literal... estimates
     ) throws Exception {
 
+        assertSelection(
+                "revenue_maximization",
+                List.of(),
+                expectedOutcome,
+                requestIds,
+                estimates
+        );
+    }
+
+    private void assertTargetIncomeSelection(
+            double incomeTarget,
+            double earnedIncome,
+            Literal expectedOutcome,
+            List<String> requestIds,
+            Literal... estimates
+    ) throws Exception {
+
+        List<Literal> additionalBeliefs = List.of(
+                ASSyntax.createLiteral(
+                        "income_target",
+                        ASSyntax.createNumber(incomeTarget)
+                ),
+
+                ASSyntax.createLiteral(
+                        "earned_income",
+                        ASSyntax.createNumber(earnedIncome)
+                )
+        );
+
+        assertSelection(
+                "target_income",
+                additionalBeliefs,
+                expectedOutcome,
+                requestIds,
+                estimates
+        );
+    }
+
+    private void assertSelection(
+            String strategyName,
+            List<Literal> additionalBeliefs,
+            Literal expectedOutcome,
+            List<String> requestIds,
+            Literal... estimates
+    ) throws Exception {
+
         try (SimulationRuntime runtime =
                      createCollectionRuntime();
 
@@ -676,7 +867,12 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
 
             // 2. Configure strategy and estimates
 
-            configureRevenueStrategy(taxi, estimates);
+            configureSelectionStrategy(
+                    taxi,
+                    strategyName,
+                    additionalBeliefs,
+                    estimates
+            );
 
             // 3. Submit customer requests
 
@@ -746,8 +942,11 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                             .isEmpty()
             );
 
-            if (expectedOutcome.getFunctor()
-                    .equals("no_customer_selected")) {
+            // Neither unsuccessful selection nor reaching the
+            // income target should produce a selected customer.
+
+            if (!expectedOutcome.getFunctor()
+                    .equals("selected_customer")) {
 
                 assertFalse(
                         agentBelieves(
@@ -758,4 +957,5 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
             }
         }
     }
+
 }
