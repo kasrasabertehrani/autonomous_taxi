@@ -1,4 +1,4 @@
-package model.request;
+package model.trip;
 
 public record RequestId(String id) {
 

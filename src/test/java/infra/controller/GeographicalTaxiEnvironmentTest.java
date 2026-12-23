@@ -10,7 +10,7 @@ import jason.asSyntax.Structure;
 import model.city.Node;
 import model.city.Route;
 import model.city.RouteSegment;
-import model.request.RequestId;
+import model.trip.RequestId;
 import model.taxi.Movement;
 import model.taxi.TaxiSnapshot;
 

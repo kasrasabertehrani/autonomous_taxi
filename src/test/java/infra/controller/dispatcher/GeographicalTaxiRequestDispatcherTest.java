@@ -10,7 +10,7 @@ import jason.infra.local.BaseLocalMAS;
 import jason.infra.local.LocalAgArch;
 
 
-import model.request.RequestId;
+import model.trip.RequestId;
 
 import model.trip.TripRequest;
 import org.junit.jupiter.api.AfterEach;

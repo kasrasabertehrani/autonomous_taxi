@@ -1,6 +1,6 @@
 package model.demand;
 
-import model.request.RequestId;
+import model.trip.RequestId;
 
 import java.util.Comparator;
 import java.util.HashSet;

@@ -5,7 +5,7 @@ package infra.demand;
 import application.demand.DemandScheduleProvider;
 import model.demand.DemandSchedule;
 import model.demand.ScheduledRequest;
-import model.request.RequestId;
+import model.trip.RequestId;
 import model.trip.TripRequest;
 import org.junit.jupiter.api.Test;
 

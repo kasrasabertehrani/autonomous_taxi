@@ -5,7 +5,7 @@ package model.service;
 import model.city.AStar;
 import model.city.Node;
 import model.city.RoadNetwork;
-import model.request.RequestId;
+import model.trip.RequestId;
 
 import model.trip.TripRequest;
 import org.junit.jupiter.api.BeforeEach;

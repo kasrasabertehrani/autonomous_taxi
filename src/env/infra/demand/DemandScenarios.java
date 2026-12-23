@@ -1,7 +1,7 @@
 package infra.demand;
 
 import model.demand.ScheduledRequest;
-import model.request.RequestId;
+import model.trip.RequestId;
 import model.trip.TripRequest;
 
 import java.util.List;

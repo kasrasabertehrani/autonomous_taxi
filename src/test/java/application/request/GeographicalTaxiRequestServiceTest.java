@@ -3,7 +3,7 @@ package application.request;
 
 import model.city.Route;
 import model.city.RouteSegment;
-import model.request.RequestId;
+import model.trip.RequestId;
 import model.service.RoadNetworkService;
 import model.taxi.Taxi;
 import model.taxi.TaxiSnapshot;

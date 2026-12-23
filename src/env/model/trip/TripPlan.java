@@ -1,7 +1,5 @@
 package model.trip;
 
-import model.request.RequestId;
-
 import java.util.List;
 
 

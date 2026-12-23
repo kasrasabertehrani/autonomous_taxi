@@ -4,7 +4,7 @@ package infra.controller.translator.action;
 
 import jason.asSyntax.StringTerm;
 import jason.asSyntax.Structure;
-import model.request.RequestId;
+import model.trip.RequestId;
 import model.trip.TripRequest;
 
 public final class GeographicalAcceptRequestActionTranslator {

@@ -10,7 +10,7 @@ import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
 import jason.infra.local.LocalAgArch;
 
-import model.request.RequestId;
+import model.trip.RequestId;
 
 import model.taxi.Movement;
 import model.trip.TripRequest;

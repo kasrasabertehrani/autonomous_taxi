@@ -1,6 +1,6 @@
 package model.demand;
 
-import model.request.RequestId;
+import model.trip.RequestId;
 import model.trip.TripRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

@@ -2,7 +2,7 @@ package model.taxi;
 
 import model.city.Route;
 import model.city.RouteSegment;
-import model.request.RequestId;
+import model.trip.RequestId;
 import model.trip.TripRequest;
 
 import java.util.Objects;
