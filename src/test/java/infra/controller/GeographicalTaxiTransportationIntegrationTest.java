@@ -620,6 +620,145 @@ class GeographicalTaxiTransportationIntegrationTest {
         }
     }
 
+    @Test
+    void shouldIndependentlySelectCustomersAcrossConsecutiveCycles()
+            throws Exception {
+
+        // Arrange
+        try (SimulationRuntime runtime = createSelectionRuntime();
+             JasonTestRunner runner = createRunner(runtime)) {
+
+            LocalAgArch taxi = startRevenueAgent(runtime, runner);
+
+            // First collection cycle
+
+            TripRequest firstRequest = TripRequest.direct(
+                    new RequestId("request-1"),
+                    B,
+                    C
+            );
+
+            TripRequest secondRequest = TripRequest.direct(
+                    new RequestId("request-2"),
+                    A,
+                    B
+            );
+
+            provideEstimate(taxi, firstRequest, 600, 120);
+            provideEstimate(taxi, secondRequest, 1000, 100);
+
+            // Request 2 has the higher revenue rate
+
+            collectAndSelect(
+                    runtime,
+                    taxi,
+                    firstRequest,
+                    secondRequest,
+                    secondRequest
+            );
+
+            // Taxi is already at the selected pickup location
+
+            completeNextMovement(
+                    runtime,
+                    taxi,
+                    A,
+                    B,
+                    true
+            );
+
+            verifyCompletedTransportation(
+                    runtime,
+                    taxi,
+                    secondRequest
+            );
+
+            long incomeAfterFirstJourney =
+                    runtime.taxi()
+                            .getSnapshot()
+                            .earnedIncomeCents();
+
+            assertTrue(incomeAfterFirstJourney > 0);
+
+            // Second collection cycle
+
+            TripRequest thirdRequest = TripRequest.direct(
+                    new RequestId("request-3"),
+                    B,
+                    C
+            );
+
+            TripRequest fourthRequest = TripRequest.direct(
+                    new RequestId("request-4"),
+                    C,
+                    B
+            );
+
+            provideEstimate(taxi, thirdRequest, 1000, 100);
+            provideEstimate(taxi, fourthRequest, 600, 120);
+
+            // Request 3 has the higher revenue rate
+
+            collectAndSelect(
+                    runtime,
+                    taxi,
+                    thirdRequest,
+                    fourthRequest,
+                    thirdRequest
+            );
+
+            // Taxi is already at the selected pickup location
+
+            completeNextMovement(
+                    runtime,
+                    taxi,
+                    B,
+                    C,
+                    true
+            );
+
+            verifyCompletedTransportation(
+                    runtime,
+                    taxi,
+                    thirdRequest
+            );
+
+            // Assert cumulative income
+
+            long finalIncome =
+                    runtime.taxi()
+                            .getSnapshot()
+                            .earnedIncomeCents();
+
+            assertTrue(finalIncome > incomeAfterFirstJourney);
+
+            // Verify final environmental state
+
+            assertEquals(C, runtime.taxi().getCurrentNode());
+
+            assertEquals(
+                    Optional.of(thirdRequest.requestId()),
+                    runtime.taxi().getLastCompletedRequestId()
+            );
+
+            assertTrue(runtime.taxi().isAvailable());
+            assertFalse(runtime.taxi().isMoving());
+            assertFalse(runtime.taxi().hasPassenger());
+            assertTrue(runtime.timerService().isReady());
+
+            // Selection strategy must remain unchanged
+
+            assertTrue(
+                    agentBelieves(
+                            taxi,
+                            ASSyntax.parseLiteral(
+                                    "selection_strategy(revenue_maximization)"
+                            )
+                    )
+            );
+        }
+    }
+
     // Runtime helpers
 
     private SimulationRuntime createSelectionRuntime()
@@ -696,11 +835,21 @@ class GeographicalTaxiTransportationIntegrationTest {
             TripRequest request
     ) {
 
+        provideEstimate(taxi, request, 1000, 100);
+    }
+
+    private void provideEstimate(
+            LocalAgArch taxi,
+            TripRequest request,
+            long fareCents,
+            double serviceTimeSeconds
+    ) {
+
         Literal estimate = ASSyntax.createLiteral(
                 "request_estimate",
                 ASSyntax.createString(request.requestId().id()),
-                ASSyntax.createNumber(1000),
-                ASSyntax.createNumber(100)
+                ASSyntax.createNumber(fareCents),
+                ASSyntax.createNumber(serviceTimeSeconds)
         );
 
         sendBelief(taxi, estimate);
@@ -990,5 +1139,84 @@ class GeographicalTaxiTransportationIntegrationTest {
                 "position",
                 ASSyntax.createNumber(nodeId)
         );
+    }
+
+    private void collectAndSelect(
+            SimulationRuntime runtime,
+            LocalAgArch taxi,
+            TripRequest firstRequest,
+            TripRequest secondRequest,
+            TripRequest expectedSelection
+    ) throws Exception {
+
+        // Submit the first candidate
+
+        assertTrue(
+                runtime.requestService()
+                        .processRequest(firstRequest)
+        );
+
+        await()
+                .atMost(AGENT_TIMEOUT)
+                .until(() ->
+                        runtime.timerService().isRunning()
+                                && agentBelieves(
+                                taxi,
+                                requestBelief(firstRequest)
+                        )
+                );
+
+        // Submit the second candidate
+
+        assertTrue(
+                runtime.requestService()
+                        .processRequest(secondRequest)
+        );
+
+        // Ensure both candidates have been received
+
+        await()
+                .atMost(AGENT_TIMEOUT)
+                .until(() ->
+                        agentBelieves(
+                                taxi,
+                                requestBelief(firstRequest)
+                        )
+                                && agentBelieves(
+                                taxi,
+                                requestBelief(secondRequest)
+                        )
+                );
+
+        // Complete customer collection
+
+        expireCollectionWindow(
+                runtime,
+                taxi,
+                expectedSelection
+        );
+
+        Literal selectedCustomer = ASSyntax.createLiteral(
+                "selected_customer",
+                ASSyntax.createString(
+                        expectedSelection.requestId().id()
+                )
+        );
+
+        // Verify autonomous selection and acceptance
+
+        await()
+                .atMost(AGENT_TIMEOUT)
+                .until(() ->
+                        agentBelieves(taxi, selectedCustomer)
+                                && runtime.taxi()
+                                .getCurrentRequest()
+                                .equals(
+                                        Optional.of(expectedSelection)
+                                )
+                );
+
+        assertFalse(runtime.taxi().isAvailable());
+        assertTrue(runtime.timerService().isCompleted());
     }
 }
