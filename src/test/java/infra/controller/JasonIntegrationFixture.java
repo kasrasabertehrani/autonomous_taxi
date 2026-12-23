@@ -16,7 +16,7 @@ import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-final class JasonIntegrationFixture {
+class JasonIntegrationFixture {
 
     static final long A = 9168219141L;
     static final long B = 2400707716L;
@@ -27,7 +27,7 @@ final class JasonIntegrationFixture {
     static final String TAXI_CONFIG =
             "src/test/resources/taxi_test.mas2j";
 
-    private JasonIntegrationFixture() {
+    public JasonIntegrationFixture() {
     }
 
     static SimulationRuntime createRuntime() throws Exception {
