@@ -306,8 +306,10 @@ class GeographicalTaxiTransportationTest {
                         new TaxiTransportationSnapshot(
                                 TaxiStatus.AVAILABLE,
                                 Optional.empty()
-                        )
+                        ),
+                        0L
                 ),
+
                 snapshot
         );
     }
@@ -337,7 +339,8 @@ class GeographicalTaxiTransportationTest {
                         new TaxiTransportationSnapshot(
                                 TaxiStatus.GOING_TO_PICKUP,
                                 Optional.of(REQUEST)
-                        )
+                        ),
+                        0L
                 ),
                 beforePickup
         );
@@ -350,7 +353,8 @@ class GeographicalTaxiTransportationTest {
                         new TaxiTransportationSnapshot(
                                 TaxiStatus.TRANSPORTING,
                                 Optional.of(REQUEST)
-                        )
+                        ),
+                        0L
                 ),
                 afterPickup
         );

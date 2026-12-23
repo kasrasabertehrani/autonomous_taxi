@@ -13,6 +13,7 @@ import infra.controller.translator.perception.PositionPerceptTranslator;
 import infra.controller.translator.perception.TransportationPerceptTranslator;
 import infra.demand.DemandScenarios;
 import infra.demand.ScriptedDemandScheduleProvider;
+import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
 
 import jason.asSyntax.Structure;
@@ -109,6 +110,15 @@ public class GeographicalTaxiEnvironment extends Environment {
         percepts.addAll(
                 TransportationPerceptTranslator.toPercepts(
                         snapshot.transportation()
+                )
+        );
+
+        percepts.add(
+                ASSyntax.createLiteral(
+                        "earned_income",
+                        ASSyntax.createNumber(
+                                snapshot.earnedIncomeCents()
+                        )
                 )
         );
 

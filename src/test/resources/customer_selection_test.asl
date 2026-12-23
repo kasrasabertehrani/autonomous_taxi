@@ -122,7 +122,7 @@ collection_state(ready).
 +collection_completed(Requests)
     : selection_strategy(target_income)
       & income_target(Target)
-      & earned_income(Earned)
+      & earned_income(Earned)[source(percept)]
     <-
         RemainingIncome = Target - Earned;
 

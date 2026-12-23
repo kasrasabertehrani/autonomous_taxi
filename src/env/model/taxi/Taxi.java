@@ -274,7 +274,8 @@ public class Taxi {
                 new TaxiTransportationSnapshot(
                         getStatus(),
                         Optional.ofNullable(currentRequest)
-                )
+                ),
+                earnedIncomeCents
         );
     }
 

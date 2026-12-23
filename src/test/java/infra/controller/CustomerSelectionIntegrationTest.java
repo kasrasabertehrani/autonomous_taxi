@@ -9,8 +9,11 @@ import jason.asSyntax.Literal;
 import jason.asSyntax.Term;
 import jason.infra.local.LocalAgArch;
 
+import model.city.Route;
+import model.city.RouteSegment;
 import model.demand.DemandSchedule;
 import model.demand.ScheduledRequest;
+import model.taxi.Taxi;
 import model.trip.RequestId;
 import model.trip.TripRequest;
 
@@ -730,14 +733,14 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
     }
     private Literal estimate(
             String requestId,
-            double fare,
+            double fareEuros,
             double serviceTime
     ) {
 
         return ASSyntax.createLiteral(
                 "request_estimate",
                 ASSyntax.createString(requestId),
-                ASSyntax.createNumber(fare),
+                ASSyntax.createNumber(toCents(fareEuros)),
                 ASSyntax.createNumber(serviceTime)
         );
     }
@@ -810,6 +813,7 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
 
         assertSelection(
                 "revenue_maximization",
+                0L,
                 List.of(),
                 expectedOutcome,
                 requestIds,
@@ -818,8 +822,8 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
     }
 
     private void assertTargetIncomeSelection(
-            double incomeTarget,
-            double earnedIncome,
+            double incomeTargetEuros,
+            double earnedIncomeEuros,
             Literal expectedOutcome,
             List<String> requestIds,
             Literal... estimates
@@ -828,17 +832,15 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
         List<Literal> additionalBeliefs = List.of(
                 ASSyntax.createLiteral(
                         "income_target",
-                        ASSyntax.createNumber(incomeTarget)
-                ),
-
-                ASSyntax.createLiteral(
-                        "earned_income",
-                        ASSyntax.createNumber(earnedIncome)
+                        ASSyntax.createNumber(
+                                toCents(incomeTargetEuros)
+                        )
                 )
         );
 
         assertSelection(
                 "target_income",
+                toCents(earnedIncomeEuros),
                 additionalBeliefs,
                 expectedOutcome,
                 requestIds,
@@ -848,6 +850,7 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
 
     private void assertSelection(
             String strategyName,
+            long initialIncomeCents,
             List<Literal> additionalBeliefs,
             Literal expectedOutcome,
             List<String> requestIds,
@@ -859,13 +862,36 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
 
              var runner = createRunner(runtime)) {
 
-            // 1. Initialize the agent
+            // 1. Initialize actual accumulated income
+
+            initializeIncome(
+                    runtime.taxi(),
+                    initialIncomeCents
+            );
+
+            // 2. Initialize the agent
 
             LocalAgArch taxi = startAgent(runner, CONFIG);
 
             awaitReadyAgent(taxi);
 
-            // 2. Configure strategy and estimates
+            Literal initialIncomeBelief =
+                    ASSyntax.parseLiteral(
+                            "earned_income("
+                                    + initialIncomeCents
+                                    + ")[source(percept)]"
+                    );
+
+            await()
+                    .atMost(TIMEOUT)
+                    .until(() ->
+                            agentBelieves(
+                                    taxi,
+                                    initialIncomeBelief
+                            )
+                    );
+
+            // 3. Configure strategy and estimates
 
             configureSelectionStrategy(
                     taxi,
@@ -874,7 +900,7 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                     estimates
             );
 
-            // 3. Submit customer requests
+            // 4. Submit customer requests
 
             for (String requestId : requestIds) {
 
@@ -886,7 +912,7 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                 );
             }
 
-            // 4. Wait for the agent to collect all requests
+            // 5. Wait for the agent to collect all requests
 
             await()
                     .atMost(TIMEOUT)
@@ -905,8 +931,6 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                                     )
                     );
 
-            // No customer should be selected before expiration
-
             Literal anySelectedCustomer =
                     ASSyntax.parseLiteral(
                             "selected_customer(_)"
@@ -916,11 +940,11 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                     agentBelieves(taxi, anySelectedCustomer)
             );
 
-            // 5. Complete the collection window
+            // 6. Complete the collection window
 
             runtime.clock().tick(TIMER_DEADLINE);
 
-            // 6. Verify the decision
+            // 7. Verify the decision
 
             await()
                     .atMost(TIMEOUT)
@@ -942,8 +966,14 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                             .isEmpty()
             );
 
-            // Neither unsuccessful selection nor reaching the
-            // income target should produce a selected customer.
+            // Selection must not change actual earnings
+
+            assertEquals(
+                    initialIncomeCents,
+                    runtime.taxi().getEarnedIncomeCents()
+            );
+
+            // Verify absence of a selected customer when appropriate
 
             if (!expectedOutcome.getFunctor()
                     .equals("selected_customer")) {
@@ -956,6 +986,64 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                 );
             }
         }
+    }
+    private long toCents(double euros) {
+
+        return Math.round(euros * 100.0);
+    }
+    private void initializeIncome(
+            Taxi taxi,
+            long earnedIncomeCents
+    ) {
+
+        if (earnedIncomeCents == 0L) {
+            return;
+        }
+
+        // Complete a synthetic previous journey
+
+        TripRequest previousRequest = TripRequest.direct(
+                new RequestId("request-999"),
+                A,
+                B
+        );
+
+        assertTrue(taxi.acceptRequest(previousRequest));
+        assertTrue(taxi.pickup());
+
+        moveTaxiForIncomeSetup(taxi, A, B);
+
+        assertTrue(taxi.dropOff(earnedIncomeCents));
+
+        // Return taxi to its initial position without passenger
+
+        moveTaxiForIncomeSetup(taxi, B, A);
+
+        assertEquals(
+                earnedIncomeCents,
+                taxi.getEarnedIncomeCents()
+        );
+
+        assertEquals(A, taxi.getCurrentNode());
+        assertTrue(taxi.isAvailable());
+    }
+    private void moveTaxiForIncomeSetup(
+            Taxi taxi,
+            long from,
+            long to
+    ) {
+
+        double distance = 100.0;
+
+        Route route = new Route(List.of(
+                new RouteSegment(from, to, distance)
+        ));
+
+        assertTrue(taxi.startRoute(route));
+
+        assertTrue(
+                taxi.advanceMovement(distance / TAXI_SPEED)
+        );
     }
 
 }
