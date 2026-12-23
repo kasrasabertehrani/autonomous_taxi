@@ -20,7 +20,7 @@ public class Taxi {
     private int currentSegmentIndex;
     private Movement activeMovement;
 
-
+    private double passengerDistanceTravelled;
     private TripRequest currentRequest;
     private boolean passengerOnBoard;
     private RequestId lastCompletedRequestId;
@@ -88,8 +88,16 @@ public class Taxi {
 
             if (availableDistance < remainingDistance) {
 
+                double previousDistance =
+                        activeMovement.distanceTravelled();
+
                 activeMovement =
                         activeMovement.advance(availableDistance);
+
+                recordPassengerDistance(
+                        activeMovement.distanceTravelled()
+                                - previousDistance
+                );
 
                 if (!activeMovement.isCompleted()) {
                     return false;
@@ -98,6 +106,8 @@ public class Taxi {
                 availableDistance = 0.0;
 
             } else {
+
+                recordPassengerDistance(remainingDistance);
 
                 availableDistance -= remainingDistance;
             }
@@ -110,7 +120,9 @@ public class Taxi {
                     == activeRoute.segments().size()) {
 
                 activeMovement = null;
+
                 activeRoute = null;
+
                 currentSegmentIndex = 0;
 
                 return true;
@@ -145,8 +157,11 @@ public class Taxi {
         }
 
         if (currentNodeId != currentRequest.pickupNodeId()) {
+
             return false;
         }
+
+        passengerDistanceTravelled = 0.0;
 
         passengerOnBoard = true;
 
@@ -163,15 +178,21 @@ public class Taxi {
         }
 
         if (currentNodeId != currentRequest.destinationNodeId()) {
+
             return false;
         }
 
         lastCompletedRequestId = currentRequest.requestId();
 
         passengerOnBoard = false;
+        passengerDistanceTravelled = 0.0;
         currentRequest = null;
 
         return true;
+    }
+
+    public synchronized double getPassengerDistanceTravelled() {
+        return passengerDistanceTravelled;
     }
 
 
@@ -251,5 +272,12 @@ public class Taxi {
                 segment.distance(),
                 0.0
         );
+    }
+    private void recordPassengerDistance(double distance) {
+
+        if (passengerOnBoard) {
+
+            passengerDistanceTravelled += distance;
+        }
     }
 }
