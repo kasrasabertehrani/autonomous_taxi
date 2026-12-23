@@ -27,6 +27,7 @@ import java.util.Objects;
 public class GeographicalTaxiEnvironment extends Environment {
 
     private SimulationRuntime runtime;
+    private static final double TIMER_DEADLINE_SECONDS = 15.0;
 
     public GeographicalTaxiEnvironment() {
     }
@@ -52,6 +53,7 @@ public class GeographicalTaxiEnvironment extends Environment {
                             9168219141L,
                             10.0,
                             16,
+                            TIMER_DEADLINE_SECONDS,
                             demandProvider,
                             () -> {}
                     );
@@ -105,6 +107,20 @@ public class GeographicalTaxiEnvironment extends Environment {
 
         if (!"taxi".equals(agName)) {
             return false;
+        }
+
+        if (action.getFunctor().equals("start_timer")
+                && action.getArity() == 0) {
+
+            return runtime.timerService().startTimer();
+        }
+
+        if (action.getFunctor().equals("reset_timer")
+                && action.getArity() == 0) {
+
+            runtime.timerService().resetTimer();
+
+            return true;
         }
 
         if ("follow_route".equals(action.getFunctor())) {

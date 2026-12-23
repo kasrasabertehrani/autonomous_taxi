@@ -1,6 +1,7 @@
 package infra.bootstrap;
 
 import application.clock.SimulationClock;
+import application.clock.SimulationTimerService;
 import application.demand.DemandReplayService;
 import application.demand.DemandScheduleProvider;
 import application.movement.TaxiMovementService;
@@ -8,8 +9,9 @@ import application.network.RoadNetworkBuilder;
 import application.request.GeographicalTaxiRequestService;
 
 import infra.controller.dispatcher.JasonTaxiRequestDispatcher;
-import infra.utils.OsmMapDataSource;
+import infra.controller.dispatcher.JasonTimerExpirationDispatcher;
 import infra.scheduler.SimulationScheduler;
+import infra.utils.OsmMapDataSource;
 import infra.view.SimulationWindow;
 
 import model.city.AStar;
@@ -17,15 +19,19 @@ import model.city.RoadNetwork;
 import model.demand.DemandSchedule;
 import model.service.RoadNetworkService;
 import model.taxi.Taxi;
+import model.time.Timer;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 
 public class SimulationBootstrap {
 
+    private static final double DEFAULT_TIMER_DEADLINE = 15.0;
+
     private static final DemandScheduleProvider EMPTY_DEMAND_PROVIDER =
             () -> new DemandSchedule(List.of());
+
+    // Initialization without view
 
     public SimulationRuntime initialize(
             String mapResource,
@@ -39,6 +45,24 @@ public class SimulationBootstrap {
                 initialNodeId,
                 taxiSpeed,
                 tickIntervalMillis,
+                DEFAULT_TIMER_DEADLINE
+        );
+    }
+
+    public SimulationRuntime initialize(
+            String mapResource,
+            long initialNodeId,
+            double taxiSpeed,
+            long tickIntervalMillis,
+            double timerDeadlineSeconds
+    ) throws Exception {
+
+        return initialize(
+                mapResource,
+                initialNodeId,
+                taxiSpeed,
+                tickIntervalMillis,
+                timerDeadlineSeconds,
                 EMPTY_DEMAND_PROVIDER
         );
     }
@@ -56,10 +80,32 @@ public class SimulationBootstrap {
                 initialNodeId,
                 taxiSpeed,
                 tickIntervalMillis,
+                DEFAULT_TIMER_DEADLINE,
+                demandProvider
+        );
+    }
+
+    public SimulationRuntime initialize(
+            String mapResource,
+            long initialNodeId,
+            double taxiSpeed,
+            long tickIntervalMillis,
+            double timerDeadlineSeconds,
+            DemandScheduleProvider demandProvider
+    ) throws Exception {
+
+        return initialize(
+                mapResource,
+                initialNodeId,
+                taxiSpeed,
+                tickIntervalMillis,
+                timerDeadlineSeconds,
                 demandProvider,
                 Optional.empty()
         );
     }
+
+    // Initialization with view
 
     public SimulationRuntime initializeWithView(
             String mapResource,
@@ -74,6 +120,26 @@ public class SimulationBootstrap {
                 initialNodeId,
                 taxiSpeed,
                 tickIntervalMillis,
+                DEFAULT_TIMER_DEADLINE,
+                onUserClose
+        );
+    }
+
+    public SimulationRuntime initializeWithView(
+            String mapResource,
+            long initialNodeId,
+            double taxiSpeed,
+            long tickIntervalMillis,
+            double timerDeadlineSeconds,
+            Runnable onUserClose
+    ) throws Exception {
+
+        return initializeWithView(
+                mapResource,
+                initialNodeId,
+                taxiSpeed,
+                tickIntervalMillis,
+                timerDeadlineSeconds,
                 EMPTY_DEMAND_PROVIDER,
                 onUserClose
         );
@@ -88,21 +154,46 @@ public class SimulationBootstrap {
             Runnable onUserClose
     ) throws Exception {
 
+        return initializeWithView(
+                mapResource,
+                initialNodeId,
+                taxiSpeed,
+                tickIntervalMillis,
+                DEFAULT_TIMER_DEADLINE,
+                demandProvider,
+                onUserClose
+        );
+    }
+
+    public SimulationRuntime initializeWithView(
+            String mapResource,
+            long initialNodeId,
+            double taxiSpeed,
+            long tickIntervalMillis,
+            double timerDeadlineSeconds,
+            DemandScheduleProvider demandProvider,
+            Runnable onUserClose
+    ) throws Exception {
+
         return initialize(
                 mapResource,
                 initialNodeId,
                 taxiSpeed,
                 tickIntervalMillis,
+                timerDeadlineSeconds,
                 demandProvider,
                 Optional.of(onUserClose)
         );
     }
+
+    // Assemble simulation
 
     private SimulationRuntime initialize(
             String mapResource,
             long initialNodeId,
             double taxiSpeed,
             long tickIntervalMillis,
+            double timerDeadlineSeconds,
             DemandScheduleProvider demandProvider,
             Optional<Runnable> onUserClose
     ) throws Exception {
@@ -120,6 +211,7 @@ public class SimulationBootstrap {
         // 2. Validate initial position
 
         if (roadNetwork.getNode(initialNodeId) == null) {
+
             throw new IllegalArgumentException(
                     "Unknown initial taxi node: "
                             + initialNodeId
@@ -132,6 +224,8 @@ public class SimulationBootstrap {
                 initialNodeId,
                 taxiSpeed
         );
+
+        Timer timer = new Timer(timerDeadlineSeconds);
 
         AStar aStar = new AStar(roadNetwork);
 
@@ -156,17 +250,23 @@ public class SimulationBootstrap {
                         new JasonTaxiRequestDispatcher()
                 );
 
+        SimulationTimerService timerService =
+                new SimulationTimerService(
+                        timer,
+                        new JasonTimerExpirationDispatcher()
+                );
+
         // 5. Initialize simulation clock
 
         SimulationClock clock = new SimulationClock();
 
         clock.addListener(movementService);
+        clock.addListener(timerService);
 
-        // 6. Load and configure customer demand
+        // 6. Configure demand replay
 
         DemandSchedule demandSchedule =
-                Objects.requireNonNull(demandProvider)
-                        .load();
+                demandProvider.load();
 
         DemandReplayService demandReplayService =
                 new DemandReplayService(
@@ -215,6 +315,7 @@ public class SimulationBootstrap {
                     aStar,
                     movementService,
                     requestService,
+                    timerService,
                     clock,
                     scheduler,
                     window
@@ -224,7 +325,9 @@ public class SimulationBootstrap {
 
             try {
                 scheduler.close();
+
             } catch (RuntimeException | Error cleanupFailure) {
+
                 if (cleanupFailure != e) {
                     e.addSuppressed(cleanupFailure);
                 }
@@ -232,7 +335,9 @@ public class SimulationBootstrap {
 
             try {
                 window.ifPresent(SimulationWindow::close);
+
             } catch (RuntimeException | Error cleanupFailure) {
+
                 if (cleanupFailure != e) {
                     e.addSuppressed(cleanupFailure);
                 }

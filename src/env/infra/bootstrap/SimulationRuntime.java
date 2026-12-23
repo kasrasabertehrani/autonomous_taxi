@@ -3,6 +3,7 @@ package infra.bootstrap;
 import application.request.GeographicalTaxiRequestService;
 import application.clock.SimulationClock;
 import application.movement.TaxiMovementService;
+import application.clock.SimulationTimerService;
 
 import infra.scheduler.SimulationScheduler;
 import infra.view.SimulationWindow;
@@ -22,6 +23,7 @@ public final class SimulationRuntime implements AutoCloseable {
 
     private final TaxiMovementService movementService;
     private final GeographicalTaxiRequestService requestService;
+    private final SimulationTimerService timerService;
 
     private final SimulationClock clock;
     private final SimulationScheduler scheduler;
@@ -37,6 +39,7 @@ public final class SimulationRuntime implements AutoCloseable {
             AStar aStar,
             TaxiMovementService movementService,
             GeographicalTaxiRequestService requestService,
+            SimulationTimerService timerService,
             SimulationClock clock,
             SimulationScheduler scheduler,
             Optional<SimulationWindow> window
@@ -46,6 +49,7 @@ public final class SimulationRuntime implements AutoCloseable {
         this.aStar = aStar;
         this.movementService = movementService;
         this.requestService = requestService;
+        this.timerService = timerService;
         this.clock = clock;
         this.scheduler = scheduler;
         this.window = Objects.requireNonNull(window);
@@ -69,6 +73,10 @@ public final class SimulationRuntime implements AutoCloseable {
 
     public GeographicalTaxiRequestService requestService() {
         return requestService;
+    }
+
+    public SimulationTimerService timerService() {
+        return timerService;
     }
 
     public SimulationClock clock() {
