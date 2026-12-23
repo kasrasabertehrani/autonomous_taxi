@@ -176,7 +176,7 @@ class GeographicalTaxiTransportationTest {
         moveTaxi(taxi, B, C);
 
         // Act
-        boolean result = taxi.dropOff();
+        boolean result = taxi.dropOff(0L);
 
         // Assert
         assertTrue(result);
@@ -202,7 +202,7 @@ class GeographicalTaxiTransportationTest {
         assertTrue(taxi.pickup());
 
         // Act
-        boolean result = taxi.dropOff();
+        boolean result = taxi.dropOff(0L);
 
         // Assert
         assertFalse(result);
@@ -235,7 +235,7 @@ class GeographicalTaxiTransportationTest {
         assertTrue(taxi.isMoving());
 
         // Act
-        boolean result = taxi.dropOff();
+        boolean result = taxi.dropOff(0L);
 
         // Assert
         assertFalse(result);
@@ -258,7 +258,7 @@ class GeographicalTaxiTransportationTest {
         assertTrue(taxi.acceptRequest(REQUEST));
 
         // Act
-        boolean result = taxi.dropOff();
+        boolean result = taxi.dropOff(0L);
 
         // Assert
         assertFalse(result);
@@ -279,7 +279,7 @@ class GeographicalTaxiTransportationTest {
         Taxi taxi = new Taxi(C);
 
         // Act
-        boolean result = taxi.dropOff();
+        boolean result = taxi.dropOff(0L);
 
         // Assert
         assertFalse(result);
@@ -440,7 +440,7 @@ class GeographicalTaxiTransportationTest {
 
         moveTaxi(taxi, A, B);
 
-        assertTrue(taxi.dropOff());
+        assertTrue(taxi.dropOff(0L));
 
         assertEquals(
                 Optional.of(firstRequest.requestId()),
@@ -453,7 +453,7 @@ class GeographicalTaxiTransportationTest {
 
         moveTaxi(taxi, B, C);
 
-        assertTrue(taxi.dropOff());
+        assertTrue(taxi.dropOff(0L));
 
         // Assert
         assertEquals(

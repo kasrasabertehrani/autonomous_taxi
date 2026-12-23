@@ -248,7 +248,7 @@ class TaxiPassengerDistanceTest {
         moveTaxi(taxi, A, B, 40.0);
 
         // Act
-        boolean droppedOff = taxi.dropOff();
+        boolean droppedOff = taxi.dropOff(0L);
 
         // Assert
         assertFalse(droppedOff);
@@ -276,7 +276,7 @@ class TaxiPassengerDistanceTest {
         );
 
         // Act
-        assertTrue(taxi.dropOff());
+        assertTrue(taxi.dropOff(0L));
 
         // Assert
         assertEquals(
@@ -296,7 +296,7 @@ class TaxiPassengerDistanceTest {
 
         moveTaxi(taxi, A, B, 50.0);
 
-        assertTrue(taxi.dropOff());
+        assertTrue(taxi.dropOff(0L));
 
         // Second passenger
         TripRequest secondRequest = TripRequest.direct(
@@ -322,7 +322,7 @@ class TaxiPassengerDistanceTest {
                 DELTA
         );
 
-        assertTrue(taxi.dropOff());
+        assertTrue(taxi.dropOff(0L));
     }
 
     // Helper methods

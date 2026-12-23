@@ -7,6 +7,7 @@ import application.demand.DemandScheduleProvider;
 import application.movement.TaxiMovementService;
 import application.network.RoadNetworkBuilder;
 import application.request.GeographicalTaxiRequestService;
+import application.fare.TaxiFareSettlementService;
 
 import infra.controller.dispatcher.JasonTaxiRequestDispatcher;
 import infra.controller.dispatcher.JasonTimerExpirationDispatcher;
@@ -20,6 +21,7 @@ import model.demand.DemandSchedule;
 import model.service.RoadNetworkService;
 import model.taxi.Taxi;
 import model.time.Timer;
+import model.trip.fare.FarePolicy;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,8 +30,12 @@ public class SimulationBootstrap {
 
     private static final double DEFAULT_TIMER_DEADLINE = 15.0;
 
+    private static final FarePolicy DEFAULT_FARE_POLICY =
+            new FarePolicy(200L, 150L);
+
     private static final DemandScheduleProvider EMPTY_DEMAND_PROVIDER =
             () -> new DemandSchedule(List.of());
+
 
     // Initialization without view
 
@@ -100,10 +106,33 @@ public class SimulationBootstrap {
                 taxiSpeed,
                 tickIntervalMillis,
                 timerDeadlineSeconds,
+                DEFAULT_FARE_POLICY,
+                demandProvider
+        );
+    }
+
+    public SimulationRuntime initialize(
+            String mapResource,
+            long initialNodeId,
+            double taxiSpeed,
+            long tickIntervalMillis,
+            double timerDeadlineSeconds,
+            FarePolicy farePolicy,
+            DemandScheduleProvider demandProvider
+    ) throws Exception {
+
+        return initialize(
+                mapResource,
+                initialNodeId,
+                taxiSpeed,
+                tickIntervalMillis,
+                timerDeadlineSeconds,
+                farePolicy,
                 demandProvider,
                 Optional.empty()
         );
     }
+
 
     // Initialization with view
 
@@ -175,16 +204,41 @@ public class SimulationBootstrap {
             Runnable onUserClose
     ) throws Exception {
 
+        return initializeWithView(
+                mapResource,
+                initialNodeId,
+                taxiSpeed,
+                tickIntervalMillis,
+                timerDeadlineSeconds,
+                DEFAULT_FARE_POLICY,
+                demandProvider,
+                onUserClose
+        );
+    }
+
+    public SimulationRuntime initializeWithView(
+            String mapResource,
+            long initialNodeId,
+            double taxiSpeed,
+            long tickIntervalMillis,
+            double timerDeadlineSeconds,
+            FarePolicy farePolicy,
+            DemandScheduleProvider demandProvider,
+            Runnable onUserClose
+    ) throws Exception {
+
         return initialize(
                 mapResource,
                 initialNodeId,
                 taxiSpeed,
                 tickIntervalMillis,
                 timerDeadlineSeconds,
+                farePolicy,
                 demandProvider,
                 Optional.of(onUserClose)
         );
     }
+
 
     // Assemble simulation
 
@@ -194,6 +248,7 @@ public class SimulationBootstrap {
             double taxiSpeed,
             long tickIntervalMillis,
             double timerDeadlineSeconds,
+            FarePolicy farePolicy,
             DemandScheduleProvider demandProvider,
             Optional<Runnable> onUserClose
     ) throws Exception {
@@ -257,6 +312,12 @@ public class SimulationBootstrap {
                         new JasonTimerExpirationDispatcher()
                 );
 
+        TaxiFareSettlementService fareSettlementService =
+                new TaxiFareSettlementService(
+                        taxi,
+                        farePolicy
+                );
+
         // 5. Initialize simulation clock
 
         SimulationClock clock = new SimulationClock();
@@ -317,6 +378,7 @@ public class SimulationBootstrap {
                     movementService,
                     requestService,
                     timerService,
+                    fareSettlementService,
                     clock,
                     scheduler,
                     window

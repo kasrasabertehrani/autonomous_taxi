@@ -21,6 +21,7 @@ public class Taxi {
     private Movement activeMovement;
 
     private double passengerDistanceTravelled;
+    private long earnedIncomeCents;
     private TripRequest currentRequest;
     private boolean passengerOnBoard;
     private RequestId lastCompletedRequestId;
@@ -168,7 +169,14 @@ public class Taxi {
         return true;
     }
 
-    public synchronized boolean dropOff() {
+    public synchronized boolean dropOff(long fareCents) {
+
+        if (fareCents < 0) {
+
+            throw new IllegalArgumentException(
+                    "Fare must not be negative"
+            );
+        }
 
         if (currentRequest == null
                 || !passengerOnBoard
@@ -182,7 +190,14 @@ public class Taxi {
             return false;
         }
 
+        long updatedIncome = Math.addExact(
+                earnedIncomeCents,
+                fareCents
+        );
+
         lastCompletedRequestId = currentRequest.requestId();
+
+        earnedIncomeCents = updatedIncome;
 
         passengerOnBoard = false;
         passengerDistanceTravelled = 0.0;
@@ -195,6 +210,9 @@ public class Taxi {
         return passengerDistanceTravelled;
     }
 
+    public synchronized long getEarnedIncomeCents() {
+        return earnedIncomeCents;
+    }
 
     public synchronized long getCurrentNode() {
         return currentNodeId;

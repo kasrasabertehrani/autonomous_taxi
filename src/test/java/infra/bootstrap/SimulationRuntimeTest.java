@@ -3,6 +3,7 @@ package infra.bootstrap;
 
 
 import application.clock.SimulationTimerService;
+import application.fare.TaxiFareSettlementService;
 import application.request.GeographicalTaxiRequestService;
 import application.clock.SimulationClock;
 import application.movement.TaxiMovementService;
@@ -240,6 +241,7 @@ class SimulationRuntimeTest {
                 mock(TaxiMovementService.class),
                 mock(GeographicalTaxiRequestService.class),
                 mock(SimulationTimerService.class),
+                mock(TaxiFareSettlementService.class),
                 new SimulationClock(),
                 scheduler,
                 view

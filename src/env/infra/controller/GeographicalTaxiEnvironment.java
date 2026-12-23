@@ -19,6 +19,7 @@ import jason.asSyntax.Structure;
 import jason.environment.Environment;
 import model.taxi.TaxiSnapshot;
 import model.trip.TripRequest;
+import model.trip.fare.FarePolicy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,7 +28,16 @@ import java.util.Objects;
 public class GeographicalTaxiEnvironment extends Environment {
 
     private SimulationRuntime runtime;
+
+    private static final String MAP_RESOURCE =
+            "/filtered_map.osm";
+
+    private static final long INITIAL_NODE_ID = 9168219141L;
+    private static final double TAXI_SPEED = 10.0;
+    private static final long TICK_INTERVAL_MILLIS = 16L;
     private static final double TIMER_DEADLINE_SECONDS = 15.0;
+    private static final long BASE_FARE_CENTS = 200L;
+    private static final long FARE_PER_KILOMETER_CENTS = 150L;
 
     public GeographicalTaxiEnvironment() {
     }
@@ -47,13 +57,19 @@ public class GeographicalTaxiEnvironment extends Environment {
                             DemandScenarios.basicTransportation()
                     );
 
+            FarePolicy farePolicy = new FarePolicy(
+                    BASE_FARE_CENTS,
+                    FARE_PER_KILOMETER_CENTS
+            );
+
             runtime = new SimulationBootstrap()
                     .initializeWithView(
-                            "/filtered_map.osm",
-                            9168219141L,
-                            10.0,
-                            16,
+                            MAP_RESOURCE,
+                            INITIAL_NODE_ID,
+                            TAXI_SPEED,
+                            TICK_INTERVAL_MILLIS,
                             TIMER_DEADLINE_SECONDS,
+                            farePolicy,
                             demandProvider,
                             () -> {}
                     );
@@ -163,7 +179,7 @@ public class GeographicalTaxiEnvironment extends Environment {
         if (action.getFunctor().equals("dropoff")
                 && action.getArity() == 0) {
 
-            return runtime.taxi().dropOff();
+            return runtime.fareSettlementService().dropOff();
         }
 
         return false;
