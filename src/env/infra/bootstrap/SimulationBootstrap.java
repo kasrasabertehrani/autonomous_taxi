@@ -247,6 +247,7 @@ public class SimulationBootstrap {
                 new GeographicalTaxiRequestService(
                         roadNetworkService,
                         taxi,
+                        timer,
                         new JasonTaxiRequestDispatcher()
                 );
 

@@ -5,41 +5,55 @@ import model.service.RoadNetworkService;
 import model.taxi.Taxi;
 import model.taxi.TaxiSnapshot;
 import model.taxi.TaxiStatus;
+import model.time.Timer;
 import model.trip.TripRequest;
+
+import java.util.Objects;
 
 public class GeographicalTaxiRequestService {
 
     private final RoadNetworkService roadNetworkService;
     private final Taxi taxi;
     private final GeographicalTaxiRequestDispatcher dispatcher;
+    private final Timer timer;
 
     public GeographicalTaxiRequestService(
             RoadNetworkService roadNetworkService,
             Taxi taxi,
+            Timer timer,
             GeographicalTaxiRequestDispatcher dispatcher
     ) {
+
         this.roadNetworkService = roadNetworkService;
         this.taxi = taxi;
+        this.timer = Objects.requireNonNull(timer);
         this.dispatcher = dispatcher;
     }
 
     public boolean processRequest(TripRequest request) {
         synchronized (taxi) {
 
-            TaxiSnapshot snapshot = taxi.getSnapshot();
+            synchronized (timer) {
 
-            if (!canReceiveRequests(snapshot)) {
-                return false;
+                if (!timer.isReady() && !timer.isRunning()) {
+                    return false;
+                }
+                TaxiSnapshot snapshot = taxi.getSnapshot();
+
+                if (!canReceiveRequests(snapshot)) {
+                    return false;
+                }
+
+                if (!roadNetworkService.isRequestFeasible(
+                        snapshot.position().currentNodeId(),
+                        request
+                )) {
+                    return false;
+                }
+
+                return dispatcher.dispatch(request);
+
             }
-
-            if (!roadNetworkService.isRequestFeasible(
-                    snapshot.position().currentNodeId(),
-                    request
-            )) {
-                return false;
-            }
-
-            return dispatcher.dispatch(request);
         }
     }
 

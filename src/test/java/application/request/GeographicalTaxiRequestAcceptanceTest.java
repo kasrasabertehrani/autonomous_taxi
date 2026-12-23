@@ -2,6 +2,7 @@
 package application.request;
 
 import model.city.*;
+import model.time.Timer;
 import model.trip.RequestId;
 import model.service.RoadNetworkService;
 import model.taxi.Movement;
@@ -73,6 +74,7 @@ class GeographicalTaxiRequestAcceptanceTest {
         service = new GeographicalTaxiRequestService(
                 roadNetworkService,
                 taxi,
+                new Timer(15.0),
                 dispatcher
         );
     }
