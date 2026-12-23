@@ -7,43 +7,68 @@ import java.util.Objects;
 public final class SimulationTimerService implements TickListener {
 
     private final Timer timer;
+    private final TimerExpirationDispatcher dispatcher;
 
-    public SimulationTimerService(Timer timer) {
+    private boolean expirationNotificationPending;
+
+    public SimulationTimerService(
+            Timer timer,
+            TimerExpirationDispatcher dispatcher
+    ) {
 
         this.timer = Objects.requireNonNull(timer);
+        this.dispatcher = Objects.requireNonNull(dispatcher);
     }
 
-    public boolean startTimer() {
+    public synchronized boolean startTimer() {
+
         return timer.start();
     }
 
-    public void resetTimer() {
+    public synchronized void resetTimer() {
+
         timer.reset();
+
+        expirationNotificationPending = false;
     }
 
-    public void closeTimer() {
+    public synchronized void closeTimer() {
+
         timer.close();
     }
 
     @Override
-    public void tick(double elapsedSeconds) {
+    public synchronized void tick(double elapsedSeconds) {
 
-        timer.advanceTime(elapsedSeconds);
+        if (timer.advanceTime(elapsedSeconds)) {
+
+            expirationNotificationPending = true;
+        }
+
+        if (expirationNotificationPending) {
+
+            expirationNotificationPending =
+                    !dispatcher.dispatch();
+        }
     }
 
-    public boolean isReady() {
+    public synchronized boolean isReady() {
+
         return timer.isReady();
     }
 
-    public boolean isRunning() {
+    public synchronized boolean isRunning() {
+
         return timer.isRunning();
     }
 
-    public boolean isCompleted() {
+    public synchronized boolean isCompleted() {
+
         return timer.isCompleted();
     }
 
-    public boolean isClosed() {
+    public synchronized boolean isClosed() {
+
         return timer.isClosed();
     }
 }

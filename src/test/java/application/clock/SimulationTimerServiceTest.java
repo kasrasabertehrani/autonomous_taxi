@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 class SimulationTimerServiceTest {
 
@@ -13,13 +14,21 @@ class SimulationTimerServiceTest {
     private Timer timer;
     private SimulationClock clock;
     private SimulationTimerService timerService;
+    private TimerExpirationDispatcher dispatcher;
 
     @BeforeEach
     void setUp() {
 
         timer = new Timer(DEADLINE);
 
-        timerService = new SimulationTimerService(timer);
+        dispatcher = mock(TimerExpirationDispatcher.class);
+
+        when(dispatcher.dispatch()).thenReturn(true);
+
+        timerService = new SimulationTimerService(
+                timer,
+                dispatcher
+        );
 
         clock = new SimulationClock();
         clock.addListener(timerService);
@@ -55,6 +64,8 @@ class SimulationTimerServiceTest {
         // Assert
         assertTrue(timerService.isReady());
         assertEquals(0.0, timer.getElapsedTime());
+
+        verifyNoInteractions(dispatcher);
     }
 
     @Test
@@ -71,6 +82,8 @@ class SimulationTimerServiceTest {
         assertEquals(5.0, timer.getElapsedTime());
         assertTrue(timerService.isRunning());
         assertFalse(timerService.isCompleted());
+
+        verifyNoInteractions(dispatcher);
     }
 
     @Test
@@ -120,6 +133,8 @@ class SimulationTimerServiceTest {
         clock.tick(20.0);
 
         assertEquals(3.0, timer.getElapsedTime());
+
+        verifyNoInteractions(dispatcher);
     }
 
     @Test
@@ -157,5 +172,196 @@ class SimulationTimerServiceTest {
         clock.tick(5.0);
 
         assertTrue(timerService.isCompleted());
+
+        verify(dispatcher, times(2)).dispatch();
+    }
+
+    @Test
+    void shouldNotDispatchBeforeDeadline() {
+
+        // Arrange
+        assertTrue(timerService.startTimer());
+
+        // Act
+        clock.tick(9.0);
+
+        // Assert
+        assertTrue(timerService.isRunning());
+
+        verifyNoInteractions(dispatcher);
+    }
+
+    @Test
+    void shouldDispatchWhenTimerExpires() {
+
+        // Arrange
+        assertTrue(timerService.startTimer());
+
+        // Act
+        clock.tick(DEADLINE);
+
+        // Assert
+        assertTrue(timerService.isCompleted());
+
+        verify(dispatcher).dispatch();
+    }
+
+    @Test
+    void shouldDispatchWhenTickExceedsDeadline() {
+
+        // Arrange
+        assertTrue(timerService.startTimer());
+
+        // Act
+        clock.tick(15.0);
+
+        // Assert
+        assertTrue(timerService.isCompleted());
+
+        verify(dispatcher).dispatch();
+    }
+
+    @Test
+    void shouldNotDispatchExpirationMoreThanOnce() {
+
+        // Arrange
+        assertTrue(timerService.startTimer());
+
+        // Act
+        clock.tick(DEADLINE);
+        clock.tick(1.0);
+        clock.tick(5.0);
+        clock.tick(20.0);
+
+        // Assert
+        assertTrue(timerService.isCompleted());
+
+        verify(dispatcher, times(1)).dispatch();
+    }
+
+    @Test
+    void shouldNotDispatchWhenTimerIsClosedBeforeDeadline() {
+
+        // Arrange
+        assertTrue(timerService.startTimer());
+
+        clock.tick(5.0);
+
+        // Act
+        timerService.closeTimer();
+        clock.tick(10.0);
+
+        // Assert
+        assertTrue(timerService.isClosed());
+
+        verifyNoInteractions(dispatcher);
+    }
+
+    @Test
+    void shouldDispatchAgainAfterResetAndCompletion() {
+
+        // First cycle
+        assertTrue(timerService.startTimer());
+        clock.tick(DEADLINE);
+
+        verify(dispatcher, times(1)).dispatch();
+
+        // Second cycle
+        timerService.resetTimer();
+
+        assertTrue(timerService.startTimer());
+        clock.tick(DEADLINE);
+
+        // Assert
+        verify(dispatcher, times(2)).dispatch();
+    }
+
+    @Test
+    void shouldRetryUnsuccessfulExpirationDispatch() {
+
+        // Arrange
+        when(dispatcher.dispatch())
+                .thenReturn(false, false, true);
+
+        assertTrue(timerService.startTimer());
+
+        // First attempt fails
+        clock.tick(DEADLINE);
+
+        assertTrue(timerService.isCompleted());
+
+        verify(dispatcher, times(1)).dispatch();
+
+        // Second attempt fails
+        clock.tick(1.0);
+
+        verify(dispatcher, times(2)).dispatch();
+
+        // Third attempt succeeds
+        clock.tick(1.0);
+
+        verify(dispatcher, times(3)).dispatch();
+
+        // No further notifications
+        clock.tick(1.0);
+        clock.tick(1.0);
+
+        verify(dispatcher, times(3)).dispatch();
+    }
+
+    @Test
+    void shouldDiscardPendingNotificationWhenReset() {
+
+        // Arrange
+        when(dispatcher.dispatch()).thenReturn(false);
+
+        assertTrue(timerService.startTimer());
+
+        clock.tick(DEADLINE);
+
+        verify(dispatcher, times(1)).dispatch();
+
+        // Act
+        timerService.resetTimer();
+
+        clock.tick(5.0);
+
+        // Assert
+        assertTrue(timerService.isReady());
+
+        verify(dispatcher, times(1)).dispatch();
+    }
+
+    @Test
+    void shouldDiscardPendingNotificationAndSupportNewCycle() {
+
+        // Arrange
+        when(dispatcher.dispatch())
+                .thenReturn(false, true);
+
+        assertTrue(timerService.startTimer());
+
+        clock.tick(DEADLINE);
+
+        verify(dispatcher, times(1)).dispatch();
+
+        // Reset previous collection cycle
+        timerService.resetTimer();
+
+        // Start another collection cycle
+        assertTrue(timerService.startTimer());
+
+        clock.tick(5.0);
+
+        verify(dispatcher, times(1)).dispatch();
+
+        // Complete second collection cycle
+        clock.tick(5.0);
+
+        verify(dispatcher, times(2)).dispatch();
+
+        clock.tick(1.0);
+
+        verify(dispatcher, times(2)).dispatch();
     }
 }
