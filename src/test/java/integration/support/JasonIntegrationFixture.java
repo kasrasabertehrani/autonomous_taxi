@@ -1,4 +1,6 @@
-package infra.controller;
+package integration.support;
+
+import infra.controller.GeographicalTaxiEnvironment;
 
 
 
@@ -16,25 +18,25 @@ import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-class JasonIntegrationFixture {
+public class JasonIntegrationFixture {
 
-    static final long A = 9168219141L;
-    static final long B = 2400707716L;
-    static final long C = 1455212850L;
-    static final double TAXI_SPEED = 10.0;
-    static final Duration AGENT_TIMEOUT = Duration.ofSeconds(5);
+    public static final long A = 9168219141L;
+    public static final long B = 2400707716L;
+    public static final long C = 1455212850L;
+    public static final double TAXI_SPEED = 10.0;
+    public static final Duration AGENT_TIMEOUT = Duration.ofSeconds(5);
 
-    static final String TAXI_CONFIG =
+    public static final String TAXI_CONFIG =
             "src/test/resources/taxi_test.mas2j";
 
     public JasonIntegrationFixture() {
     }
 
-    static SimulationRuntime createRuntime() throws Exception {
+    public static SimulationRuntime createRuntime() throws Exception {
         return new SimulationBootstrap().initialize(
                 "/filtered_map.osm", A, TAXI_SPEED, 50);
     }
-    static SimulationRuntime createRuntime(
+    public static SimulationRuntime createRuntime(
             DemandScheduleProvider demandProvider
     ) throws Exception {
 
@@ -47,11 +49,11 @@ class JasonIntegrationFixture {
         );
     }
 
-    static JasonTestRunner createRunner(SimulationRuntime runtime) {
+    public static JasonTestRunner createRunner(SimulationRuntime runtime) {
         return new JasonTestRunner(new GeographicalTaxiEnvironment(runtime));
     }
 
-    static LocalAgArch startAgent(JasonTestRunner runner, String configuration,
+    public static LocalAgArch startAgent(JasonTestRunner runner, String configuration,
                                   String... plans) throws Exception {
         assertEquals(0, runner.init(new String[]{configuration, "--no-net"}));
         runner.create();
@@ -67,7 +69,7 @@ class JasonIntegrationFixture {
         return taxi;
     }
 
-    static LocalAgArch startNavigationAgent(JasonTestRunner runner,
+    public static LocalAgArch startNavigationAgent(JasonTestRunner runner,
                                             String... plans) throws Exception {
         LocalAgArch taxi = startAgent(runner, TAXI_CONFIG, plans);
         Literal initialPosition = ASSyntax.createLiteral(
@@ -76,7 +78,7 @@ class JasonIntegrationFixture {
         return taxi;
     }
 
-    static boolean agentBelieves(LocalAgArch agent, Literal belief) {
+    public static boolean agentBelieves(LocalAgArch agent, Literal belief) {
         return agent.getTS().getAg().believes(belief, new Unifier());
     }
 }

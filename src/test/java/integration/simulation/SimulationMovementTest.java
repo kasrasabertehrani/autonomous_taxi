@@ -1,4 +1,4 @@
-package integration;
+package integration.simulation;
 import application.clock.SimulationClock;
 import application.movement.TaxiMovementService;
 import infra.scheduler.SimulationScheduler;

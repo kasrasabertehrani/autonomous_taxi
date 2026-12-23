@@ -1,4 +1,4 @@
-package integration;
+package integration.simulation;
 
 import infra.bootstrap.SimulationBootstrap;
 import infra.bootstrap.SimulationRuntime;

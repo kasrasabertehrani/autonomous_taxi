@@ -1,4 +1,6 @@
-package infra.controller;
+package integration.agent;
+
+import integration.support.JasonTestRunner;
 
 import application.demand.DemandScheduleProvider;
 
@@ -24,7 +26,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
-import static infra.controller.JasonIntegrationFixture.*;
+import static integration.support.JasonIntegrationFixture.*;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 

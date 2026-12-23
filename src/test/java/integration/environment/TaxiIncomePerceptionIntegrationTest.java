@@ -1,4 +1,7 @@
-package infra.controller;
+package integration.environment;
+
+import infra.controller.GeographicalTaxiEnvironment;
+import integration.support.JasonIntegrationFixture;
 
 import infra.bootstrap.SimulationBootstrap;
 import infra.bootstrap.SimulationRuntime;

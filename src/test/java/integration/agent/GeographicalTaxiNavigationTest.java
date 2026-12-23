@@ -1,4 +1,6 @@
-package infra.controller;
+package integration.agent;
+
+import integration.support.JasonTestRunner;
 
 import infra.bootstrap.SimulationRuntime;
 
@@ -16,7 +18,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import java.time.Duration;
 
 
-import static infra.controller.JasonIntegrationFixture.*;
+import static integration.support.JasonIntegrationFixture.*;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 

@@ -1,4 +1,4 @@
-package integration;
+package integration.simulation;
 
 import application.network.RoadNetworkBuilder;
 import application.clock.SimulationClock;

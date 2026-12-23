@@ -1,4 +1,6 @@
-package infra.controller;
+package integration.agent;
+
+import integration.support.JasonIntegrationFixture;
 
 import infra.bootstrap.SimulationBootstrap;
 import infra.bootstrap.SimulationRuntime;

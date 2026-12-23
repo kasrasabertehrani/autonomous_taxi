@@ -1,4 +1,4 @@
-package infra.controller;
+package integration.support;
 
 import jason.JasonException;
 import jason.environment.Environment;
