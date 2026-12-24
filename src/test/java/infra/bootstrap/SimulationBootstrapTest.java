@@ -79,13 +79,13 @@ class SimulationBootstrapTest {
     }
 
     @Test
-    void shouldWireMovementServiceToTaxiAndClock()
+    void shouldWireTransportationServiceToTaxiAndClock()
             throws Exception {
 
         try (SimulationRuntime runtime = initialize()) {
 
             // Arrange
-            runtime.movementService()
+            runtime.transportationService()
                     .startRoute(List.of(
                             runtime.taxi().getCurrentNode(),
                             DESTINATION_NODE

@@ -4,10 +4,9 @@ import application.clock.SimulationClock;
 import application.clock.SimulationTimerService;
 import application.demand.DemandReplayService;
 import application.demand.DemandScheduleProvider;
-import application.movement.TaxiMovementService;
 import application.network.RoadNetworkBuilder;
 import application.request.GeographicalTaxiRequestService;
-import application.fare.TaxiFareSettlementService;
+import application.transportation.TaxiTransportationService;
 
 import infra.controller.dispatcher.JasonTaxiRequestDispatcher;
 import infra.controller.dispatcher.JasonTimerExpirationDispatcher;
@@ -27,9 +26,7 @@ import java.util.Optional;
 
 public class SimulationBootstrap {
 
-
-
-
+    // Initialization without view
 
     public SimulationRuntime initialize(
             String mapResource,
@@ -53,8 +50,7 @@ public class SimulationBootstrap {
         );
     }
 
-
-
+    // Initialization with view
 
     public SimulationRuntime initializeWithView(
             String mapResource,
@@ -78,7 +74,6 @@ public class SimulationBootstrap {
                 Optional.of(onUserClose)
         );
     }
-
 
     // Assemble simulation
 
@@ -120,7 +115,9 @@ public class SimulationBootstrap {
                 taxiSpeed
         );
 
-        Timer timer = new Timer(timerDeadlineSeconds);
+        Timer timer = new Timer(
+                timerDeadlineSeconds
+        );
 
         AStar aStar = new AStar(roadNetwork);
 
@@ -132,10 +129,11 @@ public class SimulationBootstrap {
 
         // 4. Construct application services
 
-        TaxiMovementService movementService =
-                new TaxiMovementService(
+        TaxiTransportationService transportationService =
+                new TaxiTransportationService(
                         roadNetworkService,
-                        taxi
+                        taxi,
+                        farePolicy
                 );
 
         GeographicalTaxiRequestService requestService =
@@ -152,17 +150,11 @@ public class SimulationBootstrap {
                         new JasonTimerExpirationDispatcher()
                 );
 
-        TaxiFareSettlementService fareSettlementService =
-                new TaxiFareSettlementService(
-                        taxi,
-                        farePolicy
-                );
-
         // 5. Initialize simulation clock
 
         SimulationClock clock = new SimulationClock();
 
-        clock.addListener(movementService);
+        clock.addListener(transportationService);
         clock.addListener(timerService);
 
         // 6. Configure demand replay
@@ -215,10 +207,9 @@ public class SimulationBootstrap {
                     roadNetwork,
                     taxi,
                     aStar,
-                    movementService,
+                    transportationService,
                     requestService,
                     timerService,
-                    fareSettlementService,
                     clock,
                     scheduler,
                     window
