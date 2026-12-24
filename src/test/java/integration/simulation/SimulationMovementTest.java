@@ -1,6 +1,6 @@
 package integration.simulation;
 import application.clock.SimulationClock;
-import application.movement.TaxiMovementService;
+import application.transportation.TaxiTransportationService;
 import infra.scheduler.SimulationScheduler;
 import model.network.AStar;
 import model.network.Node;
@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import static integration.support.SimulationTestDefaults.DEFAULT_FARE_POLICY;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -27,7 +28,7 @@ class SimulationMovementTest {
     private static final long C = 103L;
 
     private SimulationClock clock;
-    private TaxiMovementService movementService;
+    private TaxiTransportationService movementService;
     private Taxi taxi;
 
     @BeforeEach
@@ -52,9 +53,10 @@ class SimulationMovementTest {
                         new AStar(roadNetwork)
                 );
 
-        movementService = new TaxiMovementService(
+        movementService = new TaxiTransportationService(
                 roadNetworkService,
-                taxi
+                taxi,
+                DEFAULT_FARE_POLICY
         );
         clock = new SimulationClock();
 

@@ -2,7 +2,8 @@ package integration.simulation;
 
 import application.network.RoadNetworkBuilder;
 import application.clock.SimulationClock;
-import application.movement.TaxiMovementService;
+import application.transportation.TaxiTransportationService;
+
 
 import infra.utils.OsmMapDataSource;
 
@@ -22,6 +23,7 @@ import java.awt.geom.Point2D;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static integration.support.SimulationTestDefaults.DEFAULT_FARE_POLICY;
 
 class GeographicalSimulationTest {
 
@@ -52,15 +54,16 @@ class GeographicalSimulationTest {
                         new AStar(roadNetwork)
                 );
 
-        TaxiMovementService movementService =
-                new TaxiMovementService(
+        TaxiTransportationService taxiMovementService =
+                new TaxiTransportationService(
                         roadNetworkService,
-                        taxi
+                        taxi,
+                        DEFAULT_FARE_POLICY
                 );
 
         SimulationClock clock = new SimulationClock();
 
-        clock.addListener(movementService);
+        clock.addListener(taxiMovementService);
 
         MapProjection mapProjection = new MapProjection(
                 roadNetwork.getNodes(),
@@ -87,7 +90,7 @@ class GeographicalSimulationTest {
         // Start first movement: A -> B
 
         assertTrue(
-                movementService.startRoute(List.of(A, B))
+                taxiMovementService.startRoute(List.of(A, B))
         );
 
         Movement firstMovement =
@@ -152,7 +155,7 @@ class GeographicalSimulationTest {
         // Start second movement: B -> C
 
         assertTrue(
-                movementService.startRoute(List.of(B, C))
+                taxiMovementService.startRoute(List.of(B, C))
         );
 
         Movement secondMovement =

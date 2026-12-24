@@ -312,7 +312,7 @@ class GeographicalTaxiEnvironmentTest {
 
         // Arrange
         assertTrue(
-                runtime.movementService().startRoute(
+                runtime.transportationService().startRoute(
                         List.of(A, B)
                 )
         );
@@ -780,7 +780,7 @@ class GeographicalTaxiEnvironmentTest {
 
         // Arrange
         assertTrue(
-                runtime.movementService()
+                runtime.transportationService()
                         .startRoute(List.of(A, B))
         );
 

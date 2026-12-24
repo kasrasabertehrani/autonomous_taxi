@@ -1,8 +1,8 @@
-package application.fare;
-
+package application.transportation;
 
 import model.network.Route;
 import model.network.RouteSegment;
+import model.network.RoadNetworkService;
 import model.taxi.Taxi;
 import model.trip.RequestId;
 import model.trip.TripRequest;
@@ -14,8 +14,9 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
 
-class TaxiFareSettlementServiceTest {
+class TaxiTransportationFareSettlementTest {
 
     private static final long A = 101L;
     private static final long B = 102L;
@@ -26,7 +27,7 @@ class TaxiFareSettlementServiceTest {
     private static final double TAXI_SPEED = 10.0;
 
     private Taxi taxi;
-    private TaxiFareSettlementService settlementService;
+    private TaxiTransportationService transportationService;
 
     @BeforeEach
     void setUp() {
@@ -36,8 +37,9 @@ class TaxiFareSettlementServiceTest {
         FarePolicy farePolicy =
                 new FarePolicy(200L, 150L);
 
-        settlementService =
-                new TaxiFareSettlementService(
+        transportationService =
+                new TaxiTransportationService(
+                        mock(RoadNetworkService.class),
                         taxi,
                         farePolicy
                 );
@@ -52,7 +54,7 @@ class TaxiFareSettlementServiceTest {
         // Unpaid approach journey
         moveTaxi(A, B, 1000.0);
 
-        assertTrue(taxi.pickup());
+        assertTrue(transportationService.pickup());
 
         // Passenger journey across separate routes
         moveTaxi(B, C, 500.0);
@@ -65,13 +67,16 @@ class TaxiFareSettlementServiceTest {
         );
 
         // Act
-        boolean completed = settlementService.dropOff();
+        boolean completed = transportationService.dropOff();
 
         // Assert
         assertTrue(completed);
         assertTrue(taxi.isAvailable());
 
-        assertEquals(575L, taxi.getEarnedIncomeCents());
+        assertEquals(
+                575L,
+                taxi.getEarnedIncomeCents()
+        );
     }
 
     @Test
@@ -80,7 +85,7 @@ class TaxiFareSettlementServiceTest {
         // Arrange
         acceptRequest("request-1", A, B);
 
-        assertTrue(taxi.pickup());
+        assertTrue(transportationService.pickup());
 
         assertTrue(taxi.startRoute(
                 new Route(List.of(
@@ -91,7 +96,7 @@ class TaxiFareSettlementServiceTest {
         assertFalse(taxi.advanceMovement(50.0));
 
         // Attempt a premature drop-off
-        assertFalse(settlementService.dropOff());
+        assertFalse(transportationService.dropOff());
 
         assertEquals(0L, taxi.getEarnedIncomeCents());
         assertTrue(taxi.hasPassenger());
@@ -105,16 +110,19 @@ class TaxiFareSettlementServiceTest {
         assertTrue(taxi.advanceMovement(50.0));
 
         // Settle fare at destination
-        assertTrue(settlementService.dropOff());
+        assertTrue(transportationService.dropOff());
 
-        assertEquals(350L, taxi.getEarnedIncomeCents());
+        assertEquals(
+                350L,
+                taxi.getEarnedIncomeCents()
+        );
     }
 
     @Test
     void shouldNotSettleFareWithoutPassenger() {
 
         // Act
-        boolean completed = settlementService.dropOff();
+        boolean completed = transportationService.dropOff();
 
         // Assert
         assertFalse(completed);
@@ -127,17 +135,17 @@ class TaxiFareSettlementServiceTest {
         // Arrange
         acceptRequest("request-1", A, B);
 
-        assertTrue(taxi.pickup());
+        assertTrue(transportationService.pickup());
 
         moveTaxi(A, B, 1000.0);
 
         // First settlement
-        assertTrue(settlementService.dropOff());
+        assertTrue(transportationService.dropOff());
 
         assertEquals(350L, taxi.getEarnedIncomeCents());
 
         // Attempt second settlement
-        assertFalse(settlementService.dropOff());
+        assertFalse(transportationService.dropOff());
 
         assertEquals(350L, taxi.getEarnedIncomeCents());
     }
@@ -148,25 +156,28 @@ class TaxiFareSettlementServiceTest {
         // First customer
         acceptRequest("request-1", A, B);
 
-        assertTrue(taxi.pickup());
+        assertTrue(transportationService.pickup());
 
         moveTaxi(A, B, 1000.0);
 
-        assertTrue(settlementService.dropOff());
+        assertTrue(transportationService.dropOff());
 
         assertEquals(350L, taxi.getEarnedIncomeCents());
 
         // Second customer
         acceptRequest("request-2", B, C);
 
-        assertTrue(taxi.pickup());
+        assertTrue(transportationService.pickup());
 
         moveTaxi(B, C, 2000.0);
 
-        assertTrue(settlementService.dropOff());
+        assertTrue(transportationService.dropOff());
 
         // Assert
-        assertEquals(850L, taxi.getEarnedIncomeCents());
+        assertEquals(
+                850L,
+                taxi.getEarnedIncomeCents()
+        );
     }
 
     private void acceptRequest(

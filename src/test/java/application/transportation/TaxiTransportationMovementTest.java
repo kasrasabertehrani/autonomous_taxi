@@ -1,4 +1,4 @@
-package application.movement;
+package application.transportation;
 
 import model.network.AStar;
 import model.network.Node;
@@ -7,6 +7,9 @@ import model.network.RoadNetworkService;
 import model.taxi.Movement;
 import model.taxi.Taxi;
 import model.taxi.TaxiSnapshot;
+import model.trip.RequestId;
+import model.trip.TripRequest;
+import model.trip.fare.FarePolicy;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,10 +20,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class TaxiMovementServiceTest {
+class TaxiTransportationMovementTest {
 
     private static final long A = 101L;
     private static final long B = 102L;
@@ -29,10 +33,13 @@ class TaxiMovementServiceTest {
 
     private static final double TAXI_SPEED = 10.0;
 
+    private static final FarePolicy FARE_POLICY =
+            new FarePolicy(200L, 150L);
+
     private RoadNetwork roadNetwork;
     private RoadNetworkService roadNetworkService;
     private Taxi taxi;
-    private TaxiMovementService movementService;
+    private TaxiTransportationService transportationService;
 
     @BeforeEach
     void setUp() {
@@ -55,16 +62,18 @@ class TaxiMovementServiceTest {
 
         taxi = new Taxi(A, TAXI_SPEED);
 
-        movementService = new TaxiMovementService(
+        transportationService = new TaxiTransportationService(
                 roadNetworkService,
-                taxi
+                taxi,
+                FARE_POLICY
         );
     }
 
     @Test
     void shouldStartGeographicallyValidRoute() {
+
         // Act
-        boolean result = movementService.startRoute(
+        boolean result = transportationService.startRoute(
                 List.of(A, B, C, D)
         );
 
@@ -81,13 +90,14 @@ class TaxiMovementServiceTest {
 
     @Test
     void shouldExecuteEntireRouteThroughClockTicks() {
+
         // Arrange
-        assertTrue(movementService.startRoute(
+        assertTrue(transportationService.startRoute(
                 List.of(A, B, C, D)
         ));
 
         // Act
-        movementService.tick(1.0);
+        transportationService.tick(1.0);
 
         // Assert
         assertEquals(C, taxi.getCurrentNode());
@@ -98,7 +108,7 @@ class TaxiMovementServiceTest {
                 taxi.getActiveMovement().orElseThrow()
         );
 
-        movementService.tick(0.2);
+        transportationService.tick(0.2);
 
         assertEquals(D, taxi.getCurrentNode());
         assertFalse(taxi.isMoving());
@@ -118,16 +128,18 @@ class TaxiMovementServiceTest {
             long initialNode,
             long destination
     ) {
+
         // Arrange
         Taxi stationaryTaxi = new Taxi(
                 initialNode,
                 TAXI_SPEED
         );
 
-        TaxiMovementService service =
-                new TaxiMovementService(
+        TaxiTransportationService service =
+                new TaxiTransportationService(
                         roadNetworkService,
-                        stationaryTaxi
+                        stationaryTaxi,
+                        FARE_POLICY
                 );
 
         TaxiSnapshot originalSnapshot =
@@ -211,22 +223,23 @@ class TaxiMovementServiceTest {
 
     @Test
     void shouldRejectNewRouteWhileTaxiIsMoving() {
+
         // Arrange
         roadNetwork.addEdge(C, A, 4.0);
 
-        assertTrue(movementService.startRoute(
+        assertTrue(transportationService.startRoute(
                 List.of(A, B, C, D)
         ));
 
-        movementService.tick(1.0);
+        transportationService.tick(1.0);
 
         // Act & Assert
         assertRejectedWithoutChangingTaxi(
                 List.of(C, A)
         );
 
-        // Verify that the original route remains executable
-        movementService.tick(0.2);
+        // Original route remains executable
+        transportationService.tick(0.2);
 
         assertEquals(D, taxi.getCurrentNode());
         assertFalse(taxi.isMoving());
@@ -238,14 +251,15 @@ class TaxiMovementServiceTest {
     void shouldPreserveActiveMovementWhenNewRouteIsRejected(
             long destination
     ) {
+
         // Arrange
         roadNetwork.addEdge(A, C, 8.0);
 
-        assertTrue(movementService.startRoute(
+        assertTrue(transportationService.startRoute(
                 List.of(A, B)
         ));
 
-        movementService.tick(0.1);
+        transportationService.tick(0.1);
 
         assertEquals(
                 new Movement(A, B, 3.0, 1.0),
@@ -257,8 +271,7 @@ class TaxiMovementServiceTest {
                 List.of(A, destination)
         );
 
-        // Verify that the original route remains executable
-        movementService.tick(0.2);
+        transportationService.tick(0.2);
 
         assertEquals(B, taxi.getCurrentNode());
         assertFalse(taxi.isMoving());
@@ -267,12 +280,13 @@ class TaxiMovementServiceTest {
 
     @Test
     void shouldInitializeMovementUsingLowestConnectingEdgeDistance() {
+
         // Arrange
         roadNetwork.addEdge(A, B, 5.0);
         roadNetwork.addEdge(A, B, 2.0);
 
         // Act
-        boolean result = movementService.startRoute(
+        boolean result = transportationService.startRoute(
                 List.of(A, B)
         );
 
@@ -287,13 +301,14 @@ class TaxiMovementServiceTest {
 
     @Test
     void shouldAdvanceMovementWhenTickOccurs() {
+
         // Arrange
-        assertTrue(movementService.startRoute(
+        assertTrue(transportationService.startRoute(
                 List.of(A, B)
         ));
 
         // Act
-        movementService.tick(0.2);
+        transportationService.tick(0.2);
 
         // Assert
         assertTrue(taxi.isMoving());
@@ -307,13 +322,14 @@ class TaxiMovementServiceTest {
 
     @Test
     void shouldCompleteSingleSegmentRouteWhenDestinationIsReached() {
+
         // Arrange
-        assertTrue(movementService.startRoute(
+        assertTrue(transportationService.startRoute(
                 List.of(A, B)
         ));
 
         // Act
-        movementService.tick(0.3);
+        transportationService.tick(0.3);
 
         // Assert
         assertFalse(taxi.isMoving());
@@ -326,9 +342,10 @@ class TaxiMovementServiceTest {
 
         assertThrows(
                 NullPointerException.class,
-                () -> new TaxiMovementService(
+                () -> new TaxiTransportationService(
                         roadNetworkService,
-                        null
+                        null,
+                        FARE_POLICY
                 )
         );
     }
@@ -338,11 +355,132 @@ class TaxiMovementServiceTest {
 
         assertThrows(
                 NullPointerException.class,
-                () -> new TaxiMovementService(
+                () -> new TaxiTransportationService(
                         null,
-                        taxi
+                        taxi,
+                        FARE_POLICY
                 )
         );
+    }
+
+    @Test
+    void shouldRejectNullFarePolicyWhenCreated() {
+
+        assertThrows(
+                NullPointerException.class,
+                () -> new TaxiTransportationService(
+                        roadNetworkService,
+                        taxi,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldAllowPickupOnlyAfterArrivalAtPickupLocation() {
+
+        // Arrange
+        TripRequest request = TripRequest.direct(
+                new RequestId("request-1"),
+                B,
+                C
+        );
+
+        assertTrue(taxi.acceptRequest(request));
+
+        // Pickup is not allowed at an incorrect location
+        assertFalse(transportationService.pickup());
+        assertFalse(taxi.hasPassenger());
+
+        // Travel towards pickup
+        assertTrue(transportationService.startRoute(
+                List.of(A, B)
+        ));
+
+        assertFalse(transportationService.pickup());
+
+        transportationService.tick(0.3);
+
+        assertEquals(B, taxi.getCurrentNode());
+        assertFalse(taxi.isMoving());
+
+        // Act
+        boolean pickedUp = transportationService.pickup();
+
+        // Assert
+        assertTrue(pickedUp);
+        assertTrue(taxi.hasPassenger());
+
+        // Repeated pickup is not allowed
+        assertFalse(transportationService.pickup());
+    }
+
+    @Test
+    void shouldRejectPickupWithoutAcceptedRequest() {
+
+        // Act
+        boolean result = transportationService.pickup();
+
+        // Assert
+        assertFalse(result);
+        assertFalse(taxi.hasPassenger());
+        assertTrue(taxi.isAvailable());
+    }
+
+    @Test
+    void shouldExecuteCompleteTransportationAndSettleFare() {
+
+        // Arrange
+        TripRequest request = TripRequest.direct(
+                new RequestId("request-1"),
+                B,
+                D
+        );
+
+        assertTrue(taxi.acceptRequest(request));
+
+        // Unpaid approach journey: A -> B
+        assertTrue(transportationService.startRoute(
+                List.of(A, B)
+        ));
+
+        transportationService.tick(0.3);
+
+        assertTrue(transportationService.pickup());
+
+        // Passenger journey: B -> C -> D
+        assertTrue(transportationService.startRoute(
+                List.of(B, C, D)
+        ));
+
+        transportationService.tick(1.0);
+
+        assertEquals(D, taxi.getCurrentNode());
+
+        assertEquals(
+                9.0,
+                taxi.getPassengerDistanceTravelled(),
+                0.000001
+        );
+
+        assertEquals(0L, taxi.getEarnedIncomeCents());
+
+        // Act
+        assertTrue(transportationService.dropOff());
+
+        // Assert
+        assertTrue(taxi.isAvailable());
+        assertFalse(taxi.isMoving());
+        assertFalse(taxi.hasPassenger());
+
+        assertTrue(taxi.getCurrentRequest().isEmpty());
+
+        assertEquals(
+                Optional.of(request.requestId()),
+                taxi.getLastCompletedRequestId()
+        );
+
+        assertEquals(201L, taxi.getEarnedIncomeCents());
     }
 
     private void assertRejectedWithoutChangingTaxi(
@@ -352,7 +490,7 @@ class TaxiMovementServiceTest {
         TaxiSnapshot before = taxi.getSnapshot();
 
         assertFalse(
-                movementService.startRoute(nodeIds)
+                transportationService.startRoute(nodeIds)
         );
 
         assertEquals(

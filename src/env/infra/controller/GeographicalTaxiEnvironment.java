@@ -156,7 +156,7 @@ public class GeographicalTaxiEnvironment extends Environment {
                 List<Long> nodeIds =
                         FollowRouteActionTranslator.toNodeIds(action);
 
-                return runtime.movementService()
+                return runtime.transportationService()
                         .startRoute(nodeIds);
 
             } catch (IllegalArgumentException e) {
@@ -183,13 +183,13 @@ public class GeographicalTaxiEnvironment extends Environment {
         if (action.getFunctor().equals("pickup")
                 && action.getArity() == 0) {
 
-            return runtime.taxi().pickup();
+            return runtime.transportationService().pickup();
         }
 
         if (action.getFunctor().equals("dropoff")
                 && action.getArity() == 0) {
 
-            return runtime.fareSettlementService().dropOff();
+            return runtime.transportationService().dropOff();
         }
 
         return false;
