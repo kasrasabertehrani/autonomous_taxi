@@ -1,11 +1,8 @@
-package model;
+package model.network;
 
 
 
-import model.city.AStar;
-import model.city.DistanceCalculator;
-import model.city.Node;
-import model.city.RoadNetwork;
+
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

@@ -1,7 +1,9 @@
-package model.demand;
+package model.trip.demand;
 
 import model.trip.RequestId;
 import model.trip.TripRequest;
+import model.demand.DemandSchedule;
+import model.demand.ScheduledRequest;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

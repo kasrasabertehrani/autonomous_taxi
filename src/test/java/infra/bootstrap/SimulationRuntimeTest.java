@@ -11,8 +11,8 @@ import application.movement.TaxiMovementService;
 import infra.scheduler.SimulationScheduler;
 import infra.view.SimulationWindow;
 
-import model.city.AStar;
-import model.city.RoadNetwork;
+import model.network.AStar;
+import model.network.RoadNetwork;
 import model.taxi.Taxi;
 
 import org.junit.jupiter.api.BeforeEach;

@@ -1,10 +1,7 @@
-package model.service;
+package model.network;
 
 
 
-import model.city.AStar;
-import model.city.Edge;
-import model.city.RoadNetwork;
 import model.trip.TripRequest;
 
 import java.util.ArrayList;

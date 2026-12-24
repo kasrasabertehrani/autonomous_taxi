@@ -10,8 +10,8 @@ import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
 import jason.infra.local.LocalAgArch;
 
-import model.city.Route;
-import model.city.RouteSegment;
+import model.network.Route;
+import model.network.RouteSegment;
 import model.demand.DemandSchedule;
 import model.taxi.Taxi;
 import model.trip.RequestId;

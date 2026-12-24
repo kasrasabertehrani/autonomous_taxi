@@ -1,6 +1,6 @@
 package application.network;
 
-import model.city.MapData;
+import model.network.MapData;
 
 import java.io.IOException;
 

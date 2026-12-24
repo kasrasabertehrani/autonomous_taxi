@@ -6,9 +6,9 @@ import application.movement.TaxiMovementService;
 
 import infra.utils.OsmMapDataSource;
 
-import model.city.AStar;
-import model.city.RoadNetwork;
-import model.service.RoadNetworkService;
+import model.network.AStar;
+import model.network.RoadNetwork;
+import model.network.RoadNetworkService;
 import model.taxi.Movement;
 import model.taxi.Taxi;
 import model.taxi.TaxiPositionSnapshot;

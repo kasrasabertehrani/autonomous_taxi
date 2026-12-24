@@ -3,8 +3,8 @@ package integration.simulation;
 import application.network.RoadNetworkBuilder;
 import infra.utils.OsmMapDataSource;
 
-import model.city.AStar;
-import model.city.RoadNetwork;
+import model.network.AStar;
+import model.network.RoadNetwork;
 
 import org.junit.jupiter.api.Test;
 

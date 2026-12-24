@@ -1,10 +1,10 @@
 package infra.utils;
 
 import application.network.MapDataSourceProvider;
-import model.city.MapData;
-import model.city.Node;
-import model.city.RoadDirection;
-import model.city.Way;
+import model.network.MapData;
+import model.network.Node;
+import model.network.RoadDirection;
+import model.network.Way;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;

@@ -1,7 +1,7 @@
 package application.request;
 
 
-import model.service.RoadNetworkService;
+import model.network.RoadNetworkService;
 import model.taxi.Taxi;
 import model.taxi.TaxiSnapshot;
 import model.taxi.TaxiStatus;

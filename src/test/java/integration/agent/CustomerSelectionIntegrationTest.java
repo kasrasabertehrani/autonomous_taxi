@@ -11,8 +11,8 @@ import jason.asSyntax.Literal;
 import jason.asSyntax.Term;
 import jason.infra.local.LocalAgArch;
 
-import model.city.Route;
-import model.city.RouteSegment;
+import model.network.Route;
+import model.network.RouteSegment;
 import model.demand.DemandSchedule;
 import model.demand.ScheduledRequest;
 import model.taxi.Taxi;
@@ -27,6 +27,7 @@ import java.util.List;
 
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
+import static integration.support.SimulationTestDefaults.DEFAULT_FARE_POLICY;
 
 class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
 
@@ -401,6 +402,7 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                 TAXI_SPEED,
                 TICK_INTERVAL,
                 TIMER_DEADLINE,
+                DEFAULT_FARE_POLICY,
                 () -> schedule
         );
     }

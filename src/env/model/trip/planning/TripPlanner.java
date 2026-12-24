@@ -1,4 +1,6 @@
-package model.trip;
+package model.trip.planning;
+
+import model.trip.TripRequest;
 
 import java.util.Set;
 

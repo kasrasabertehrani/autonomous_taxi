@@ -15,7 +15,6 @@ import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
 import jason.infra.local.LocalAgArch;
 
-import model.demand.DemandSchedule;
 import model.taxi.Movement;
 import model.trip.RequestId;
 import model.trip.TripRequest;
@@ -27,6 +26,8 @@ import java.util.List;
 import java.util.Optional;
 
 import static integration.support.JasonIntegrationFixture.*;
+import static integration.support.SimulationTestDefaults.DEFAULT_FARE_POLICY;
+import static integration.support.SimulationTestDefaults.EMPTY_DEMAND_PROVIDER;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -763,11 +764,13 @@ class GeographicalTaxiTransportationIntegrationTest {
 
     // Runtime helpers
 
+
+
     private SimulationRuntime createSelectionRuntime()
             throws Exception {
 
         return createSelectionRuntime(
-                () -> new DemandSchedule(List.of())
+                EMPTY_DEMAND_PROVIDER
         );
     }
 
@@ -781,6 +784,7 @@ class GeographicalTaxiTransportationIntegrationTest {
                 TAXI_SPEED,
                 50,
                 TIMER_DEADLINE,
+                DEFAULT_FARE_POLICY,
                 provider
         );
     }

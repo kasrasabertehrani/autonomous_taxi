@@ -1,7 +1,7 @@
 package model.taxi;
 
-import model.city.Route;
-import model.city.RouteSegment;
+import model.network.Route;
+import model.network.RouteSegment;
 
 import org.junit.jupiter.api.Test;
 

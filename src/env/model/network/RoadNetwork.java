@@ -1,4 +1,4 @@
-package model.city;
+package model.network;
 
 import java.util.*;
 

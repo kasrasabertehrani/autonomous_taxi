@@ -7,7 +7,7 @@ import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import jason.environment.grid.Location;
-import model.city.CityModel;
+import model.network.CityModel;
 import model.request.RequestId;
 import model.request.TransportationRequest;
 import model.taxi.Taxi;

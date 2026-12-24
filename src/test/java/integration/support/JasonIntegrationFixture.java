@@ -1,6 +1,7 @@
 package integration.support;
 
 import infra.controller.GeographicalTaxiEnvironment;
+import static integration.support.SimulationTestDefaults.*;
 
 
 
@@ -32,10 +33,12 @@ public class JasonIntegrationFixture {
     public JasonIntegrationFixture() {
     }
 
-    public static SimulationRuntime createRuntime() throws Exception {
-        return new SimulationBootstrap().initialize(
-                "/filtered_map.osm", A, TAXI_SPEED, 50);
+    public static SimulationRuntime createRuntime()
+            throws Exception {
+
+        return createRuntime(EMPTY_DEMAND_PROVIDER);
     }
+
     public static SimulationRuntime createRuntime(
             DemandScheduleProvider demandProvider
     ) throws Exception {
@@ -45,6 +48,8 @@ public class JasonIntegrationFixture {
                 A,
                 TAXI_SPEED,
                 50,
+                DEFAULT_TIMER_DEADLINE,
+                DEFAULT_FARE_POLICY,
                 demandProvider
         );
     }

@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static integration.support.SimulationTestDefaults.DEFAULT_FARE_POLICY;
+import static integration.support.SimulationTestDefaults.EMPTY_DEMAND_PROVIDER;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SimulationTimerIntegrationTest {
@@ -37,14 +39,15 @@ class SimulationTimerIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
 
-        runtime = new SimulationBootstrap()
-                .initialize(
-                        MAP_RESOURCE,
-                        INITIAL_NODE,
-                        TAXI_SPEED,
-                        TICK_INTERVAL,
-                        TIMER_DEADLINE
-                );
+        runtime = new SimulationBootstrap().initialize(
+                MAP_RESOURCE,
+                INITIAL_NODE,
+                TAXI_SPEED,
+                TICK_INTERVAL,
+                TIMER_DEADLINE,
+                DEFAULT_FARE_POLICY,
+                EMPTY_DEMAND_PROVIDER
+        );
 
         environment =
                 new GeographicalTaxiEnvironment(runtime);
@@ -147,6 +150,7 @@ class SimulationTimerIntegrationTest {
                              TAXI_SPEED,
                              TICK_INTERVAL,
                              20.0,
+                             DEFAULT_FARE_POLICY,
                              () -> new DemandSchedule(List.of())
                      )) {
 

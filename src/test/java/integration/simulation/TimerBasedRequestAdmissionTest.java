@@ -22,6 +22,8 @@ import org.mockito.MockedStatic;
 import java.util.List;
 import java.util.Optional;
 
+import static integration.support.SimulationTestDefaults.DEFAULT_FARE_POLICY;
+import static integration.support.SimulationTestDefaults.EMPTY_DEMAND_PROVIDER;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -256,6 +258,7 @@ class TimerBasedRequestAdmissionTest {
                              TAXI_SPEED,
                              TICK_INTERVAL,
                              TIMER_DEADLINE,
+                             DEFAULT_FARE_POLICY,
                              () -> schedule
                      )) {
 
@@ -313,7 +316,9 @@ class TimerBasedRequestAdmissionTest {
                 A,
                 TAXI_SPEED,
                 TICK_INTERVAL,
-                TIMER_DEADLINE
+                TIMER_DEADLINE,
+                DEFAULT_FARE_POLICY,
+                EMPTY_DEMAND_PROVIDER
         );
     }
 

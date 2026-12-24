@@ -1,6 +1,6 @@
 package application.network;
 
-import model.city.*;
+import model.network.*;
 
 import java.io.IOException;
 import java.util.Objects;

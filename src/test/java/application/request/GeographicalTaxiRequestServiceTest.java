@@ -1,11 +1,11 @@
 package application.request;
 
 
-import model.city.Route;
-import model.city.RouteSegment;
+import model.network.Route;
+import model.network.RouteSegment;
 import model.time.Timer;
 import model.trip.RequestId;
-import model.service.RoadNetworkService;
+import model.network.RoadNetworkService;
 import model.taxi.Taxi;
 import model.taxi.TaxiSnapshot;
 

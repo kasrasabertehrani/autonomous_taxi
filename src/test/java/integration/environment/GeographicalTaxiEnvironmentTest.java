@@ -9,9 +9,9 @@ import jason.asSyntax.ASSyntax;
 
 import jason.asSyntax.Literal;
 import jason.asSyntax.Structure;
-import model.city.Node;
-import model.city.Route;
-import model.city.RouteSegment;
+import model.network.Node;
+import model.network.Route;
+import model.network.RouteSegment;
 import model.trip.RequestId;
 import model.taxi.Movement;
 import model.taxi.TaxiSnapshot;
@@ -27,6 +27,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.List;
 import java.util.Optional;
 
+import static integration.support.SimulationTestDefaults.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GeographicalTaxiEnvironmentTest {
@@ -48,7 +49,10 @@ class GeographicalTaxiEnvironmentTest {
                 "/filtered_map.osm",
                 A,
                 TAXI_SPEED,
-                50
+                50,
+                DEFAULT_TIMER_DEADLINE,
+                DEFAULT_FARE_POLICY,
+                EMPTY_DEMAND_PROVIDER
         );
 
         environment = new GeographicalTaxiEnvironment(runtime);

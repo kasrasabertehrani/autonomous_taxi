@@ -1,26 +1,29 @@
 package infra.bootstrap;
 
-
-
 import application.demand.DemandScheduleProvider;
+
 import infra.demand.DemandScenarios;
 import infra.demand.ScriptedDemandScheduleProvider;
 import infra.view.SimulationWindow;
+
 import jason.asSemantics.Message;
 import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
 import jason.infra.local.BaseLocalMAS;
 import jason.infra.local.LocalAgArch;
-import model.city.RoadNetwork;
+
+import model.network.RoadNetwork;
 import model.taxi.Movement;
 import model.taxi.Taxi;
 import model.trip.TripRequest;
+
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 import java.util.List;
 
+import static integration.support.SimulationTestDefaults.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -87,6 +90,7 @@ class SimulationBootstrapTest {
                             runtime.taxi().getCurrentNode(),
                             DESTINATION_NODE
                     ));
+
             Movement movement = runtime.taxi()
                     .getActiveMovement()
                     .orElseThrow();
@@ -120,21 +124,15 @@ class SimulationBootstrapTest {
                                          MAP_RESOURCE,
                                          -1L,
                                          TAXI_SPEED,
-                                         TICK_INTERVAL
+                                         TICK_INTERVAL,
+                                         DEFAULT_TIMER_DEADLINE,
+                                         DEFAULT_FARE_POLICY,
+                                         EMPTY_DEMAND_PROVIDER
                                  )) {
+
                         fail("Initialization should have failed");
                     }
                 }
-        );
-    }
-
-    private SimulationRuntime initialize() throws Exception {
-
-        return bootstrap.initialize(
-                MAP_RESOURCE,
-                INITIAL_NODE,
-                TAXI_SPEED,
-                TICK_INTERVAL
         );
     }
 
@@ -158,6 +156,7 @@ class SimulationBootstrapTest {
             }
         }
     }
+
     @Test
     void shouldWireWindowToSimulationClock()
             throws Exception {
@@ -185,6 +184,9 @@ class SimulationBootstrapTest {
                                  INITIAL_NODE,
                                  TAXI_SPEED,
                                  TICK_INTERVAL,
+                                 DEFAULT_TIMER_DEADLINE,
+                                 DEFAULT_FARE_POLICY,
+                                 EMPTY_DEMAND_PROVIDER,
                                  onUserClose
                          )) {
 
@@ -242,6 +244,9 @@ class SimulationBootstrapTest {
                             INITIAL_NODE,
                             TAXI_SPEED,
                             TICK_INTERVAL,
+                            DEFAULT_TIMER_DEADLINE,
+                            DEFAULT_FARE_POLICY,
+                            EMPTY_DEMAND_PROVIDER,
                             onUserClose
                     )
             );
@@ -250,6 +255,7 @@ class SimulationBootstrapTest {
             assertSame(failure, actualFailure);
         }
     }
+
     @Test
     void shouldWireDemandReplayServiceToSimulationClock()
             throws Exception {
@@ -280,6 +286,8 @@ class SimulationBootstrapTest {
                                  INITIAL_NODE,
                                  TAXI_SPEED,
                                  TICK_INTERVAL,
+                                 DEFAULT_TIMER_DEADLINE,
+                                 DEFAULT_FARE_POLICY,
                                  provider
                          )) {
 
@@ -301,7 +309,7 @@ class SimulationBootstrapTest {
 
                 TripRequest expectedRequest =
                         DemandScenarios.basicTransportation()
-                                .get(0)
+                                .getFirst()
                                 .request();
 
                 Literal expectedContent = ASSyntax.createLiteral(
@@ -332,8 +340,9 @@ class SimulationBootstrapTest {
             }
         }
     }
+
     @Test
-    void shouldInitializeWithoutAutomaticDemandByDefault()
+    void shouldInitializeWithoutAutomaticDemandWhenScheduleIsEmpty()
             throws Exception {
 
         try (MockedStatic<BaseLocalMAS> mockedMAS =
@@ -344,7 +353,10 @@ class SimulationBootstrapTest {
                                  MAP_RESOURCE,
                                  INITIAL_NODE,
                                  TAXI_SPEED,
-                                 TICK_INTERVAL
+                                 TICK_INTERVAL,
+                                 DEFAULT_TIMER_DEADLINE,
+                                 DEFAULT_FARE_POLICY,
+                                 EMPTY_DEMAND_PROVIDER
                          )) {
 
                 // Act
@@ -364,4 +376,18 @@ class SimulationBootstrapTest {
         }
     }
 
+    // Runtime initialization helper
+
+    private SimulationRuntime initialize() throws Exception {
+
+        return bootstrap.initialize(
+                MAP_RESOURCE,
+                INITIAL_NODE,
+                TAXI_SPEED,
+                TICK_INTERVAL,
+                DEFAULT_TIMER_DEADLINE,
+                DEFAULT_FARE_POLICY,
+                EMPTY_DEMAND_PROVIDER
+        );
+    }
 }

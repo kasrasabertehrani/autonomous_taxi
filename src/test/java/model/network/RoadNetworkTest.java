@@ -1,7 +1,6 @@
-package model;
+package model.network;
 
-import model.city.Node;
-import model.city.RoadNetwork;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.Collection;

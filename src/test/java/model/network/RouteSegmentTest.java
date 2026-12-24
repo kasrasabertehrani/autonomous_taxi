@@ -1,4 +1,4 @@
-package model.city;
+package model.network;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

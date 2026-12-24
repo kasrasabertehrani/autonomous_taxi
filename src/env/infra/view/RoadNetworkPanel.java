@@ -1,8 +1,8 @@
 package infra.view;
 
-import model.city.Edge;
-import model.city.Node;
-import model.city.RoadNetwork;
+import model.network.Edge;
+import model.network.Node;
+import model.network.RoadNetwork;
 import model.taxi.Taxi;
 import model.taxi.TaxiPositionSnapshot;
 

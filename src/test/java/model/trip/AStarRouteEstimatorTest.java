@@ -1,8 +1,11 @@
 package model.trip;
 
-import model.city.AStar;
-import model.city.Node;
-import model.city.RoadNetwork;
+import model.network.AStar;
+import model.network.Node;
+import model.network.RoadNetwork;
+import model.trip.planning.AStarRouteEstimator;
+import model.trip.planning.RouteEstimate;
+import model.trip.planning.RouteEstimator;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

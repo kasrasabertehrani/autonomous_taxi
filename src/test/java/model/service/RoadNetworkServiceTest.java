@@ -2,9 +2,10 @@ package model.service;
 
 
 
-import model.city.AStar;
-import model.city.Node;
-import model.city.RoadNetwork;
+import model.network.AStar;
+import model.network.Node;
+import model.network.RoadNetwork;
+import model.network.RoadNetworkService;
 import model.trip.RequestId;
 
 import model.trip.TripRequest;

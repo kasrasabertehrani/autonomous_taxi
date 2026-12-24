@@ -15,101 +15,21 @@ import infra.scheduler.SimulationScheduler;
 import infra.utils.OsmMapDataSource;
 import infra.view.SimulationWindow;
 
-import model.city.AStar;
-import model.city.RoadNetwork;
+import model.network.AStar;
+import model.network.RoadNetwork;
 import model.demand.DemandSchedule;
-import model.service.RoadNetworkService;
+import model.network.RoadNetworkService;
 import model.taxi.Taxi;
 import model.time.Timer;
 import model.trip.fare.FarePolicy;
 
-import java.util.List;
 import java.util.Optional;
 
 public class SimulationBootstrap {
 
-    private static final double DEFAULT_TIMER_DEADLINE = 15.0;
-
-    private static final FarePolicy DEFAULT_FARE_POLICY =
-            new FarePolicy(200L, 150L);
-
-    private static final DemandScheduleProvider EMPTY_DEMAND_PROVIDER =
-            () -> new DemandSchedule(List.of());
 
 
-    // Initialization without view
 
-    public SimulationRuntime initialize(
-            String mapResource,
-            long initialNodeId,
-            double taxiSpeed,
-            long tickIntervalMillis
-    ) throws Exception {
-
-        return initialize(
-                mapResource,
-                initialNodeId,
-                taxiSpeed,
-                tickIntervalMillis,
-                DEFAULT_TIMER_DEADLINE
-        );
-    }
-
-    public SimulationRuntime initialize(
-            String mapResource,
-            long initialNodeId,
-            double taxiSpeed,
-            long tickIntervalMillis,
-            double timerDeadlineSeconds
-    ) throws Exception {
-
-        return initialize(
-                mapResource,
-                initialNodeId,
-                taxiSpeed,
-                tickIntervalMillis,
-                timerDeadlineSeconds,
-                EMPTY_DEMAND_PROVIDER
-        );
-    }
-
-    public SimulationRuntime initialize(
-            String mapResource,
-            long initialNodeId,
-            double taxiSpeed,
-            long tickIntervalMillis,
-            DemandScheduleProvider demandProvider
-    ) throws Exception {
-
-        return initialize(
-                mapResource,
-                initialNodeId,
-                taxiSpeed,
-                tickIntervalMillis,
-                DEFAULT_TIMER_DEADLINE,
-                demandProvider
-        );
-    }
-
-    public SimulationRuntime initialize(
-            String mapResource,
-            long initialNodeId,
-            double taxiSpeed,
-            long tickIntervalMillis,
-            double timerDeadlineSeconds,
-            DemandScheduleProvider demandProvider
-    ) throws Exception {
-
-        return initialize(
-                mapResource,
-                initialNodeId,
-                taxiSpeed,
-                tickIntervalMillis,
-                timerDeadlineSeconds,
-                DEFAULT_FARE_POLICY,
-                demandProvider
-        );
-    }
 
     public SimulationRuntime initialize(
             String mapResource,
@@ -134,87 +54,7 @@ public class SimulationBootstrap {
     }
 
 
-    // Initialization with view
 
-    public SimulationRuntime initializeWithView(
-            String mapResource,
-            long initialNodeId,
-            double taxiSpeed,
-            long tickIntervalMillis,
-            Runnable onUserClose
-    ) throws Exception {
-
-        return initializeWithView(
-                mapResource,
-                initialNodeId,
-                taxiSpeed,
-                tickIntervalMillis,
-                DEFAULT_TIMER_DEADLINE,
-                onUserClose
-        );
-    }
-
-    public SimulationRuntime initializeWithView(
-            String mapResource,
-            long initialNodeId,
-            double taxiSpeed,
-            long tickIntervalMillis,
-            double timerDeadlineSeconds,
-            Runnable onUserClose
-    ) throws Exception {
-
-        return initializeWithView(
-                mapResource,
-                initialNodeId,
-                taxiSpeed,
-                tickIntervalMillis,
-                timerDeadlineSeconds,
-                EMPTY_DEMAND_PROVIDER,
-                onUserClose
-        );
-    }
-
-    public SimulationRuntime initializeWithView(
-            String mapResource,
-            long initialNodeId,
-            double taxiSpeed,
-            long tickIntervalMillis,
-            DemandScheduleProvider demandProvider,
-            Runnable onUserClose
-    ) throws Exception {
-
-        return initializeWithView(
-                mapResource,
-                initialNodeId,
-                taxiSpeed,
-                tickIntervalMillis,
-                DEFAULT_TIMER_DEADLINE,
-                demandProvider,
-                onUserClose
-        );
-    }
-
-    public SimulationRuntime initializeWithView(
-            String mapResource,
-            long initialNodeId,
-            double taxiSpeed,
-            long tickIntervalMillis,
-            double timerDeadlineSeconds,
-            DemandScheduleProvider demandProvider,
-            Runnable onUserClose
-    ) throws Exception {
-
-        return initializeWithView(
-                mapResource,
-                initialNodeId,
-                taxiSpeed,
-                tickIntervalMillis,
-                timerDeadlineSeconds,
-                DEFAULT_FARE_POLICY,
-                demandProvider,
-                onUserClose
-        );
-    }
 
     public SimulationRuntime initializeWithView(
             String mapResource,

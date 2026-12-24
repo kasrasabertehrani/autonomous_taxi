@@ -1,4 +1,4 @@
-package model.city;
+package model.network;
 
 public record Node(
         long id,

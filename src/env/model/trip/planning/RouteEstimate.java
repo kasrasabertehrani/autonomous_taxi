@@ -1,4 +1,4 @@
-package model.trip;
+package model.trip.planning;
 
 import java.util.List;
 
