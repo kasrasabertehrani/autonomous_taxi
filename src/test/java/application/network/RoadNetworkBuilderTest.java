@@ -1,11 +1,11 @@
 package application.network;
 
-import model.city.DistanceCalculator;
-import model.city.MapData;
-import model.city.Node;
-import model.city.RoadDirection;
-import model.city.RoadNetwork;
-import model.city.Way;
+import model.network.DistanceCalculator;
+import model.network.MapData;
+import model.network.Node;
+import model.network.RoadDirection;
+import model.network.RoadNetwork;
+import model.network.Way;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

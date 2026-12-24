@@ -2,10 +2,6 @@ package infra.controller.dispatcher;
 
 import application.request.GeographicalTaxiRequestDispatcher;
 import infra.controller.translator.GeographicalRequestMessageTranslator;
-import jason.asSemantics.Message;
-import jason.asSyntax.Literal;
-import jason.infra.local.BaseLocalMAS;
-import jason.infra.local.LocalAgArch;
 import model.trip.TripRequest;
 
 public class JasonTaxiRequestDispatcher
@@ -14,35 +10,10 @@ public class JasonTaxiRequestDispatcher
     @Override
     public boolean dispatch(TripRequest request) {
 
-        return sendToTaxi(
+        return JasonTaxiMessageDispatcher.sendToTaxi(
+                "taxi_service",
                 GeographicalRequestMessageTranslator
                         .toLiteral(request)
         );
-    }
-
-    private boolean sendToTaxi(Literal content) {
-
-        BaseLocalMAS runner = BaseLocalMAS.getRunner();
-
-        if (runner == null) {
-            return false;
-        }
-
-        LocalAgArch taxi = runner.getAg("taxi");
-
-        if (taxi == null || !taxi.isRunning()) {
-            return false;
-        }
-
-        Message message = new Message(
-                "tell",
-                "taxi_service",
-                "taxi",
-                content
-        );
-
-        taxi.receiveMsg(message);
-
-        return true;
     }
 }

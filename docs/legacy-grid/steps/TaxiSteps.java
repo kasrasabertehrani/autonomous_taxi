@@ -13,7 +13,7 @@ import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
 import jason.environment.grid.Location;
 import jason.infra.local.LocalAgArch;
-import model.city.CityModel;
+import model.network.CityModel;
 
 import java.time.Duration;
 

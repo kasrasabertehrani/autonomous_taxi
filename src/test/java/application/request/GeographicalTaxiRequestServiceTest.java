@@ -1,10 +1,11 @@
 package application.request;
 
 
-import model.city.Route;
-import model.city.RouteSegment;
-import model.request.RequestId;
-import model.service.RoadNetworkService;
+import model.network.Route;
+import model.network.RouteSegment;
+import model.time.Timer;
+import model.trip.RequestId;
+import model.network.RoadNetworkService;
 import model.taxi.Taxi;
 import model.taxi.TaxiSnapshot;
 
@@ -62,6 +63,7 @@ class GeographicalTaxiRequestServiceTest {
         service = new GeographicalTaxiRequestService(
                 roadNetworkService,
                 taxi,
+                new Timer(15.0),
                 dispatcher
         );
     }

@@ -1,6 +1,6 @@
 package model.trip;
 
-import model.request.RequestId;
+import model.trip.planning.*;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

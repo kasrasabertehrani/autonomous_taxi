@@ -1,26 +1,19 @@
-// Temporary demonstration initialization
+{ include("customer_collection.asl") }
+{ include("customer_selection.asl") }
 
-+!initialize_demo
-    <-
-        .wait(position(_));
-        .wait(taxi_state(available));
-        submit_demo_request.
+// Transportation begins after customer selection
 
-
-+request_transportation(Id, Pickup, Destination)
-    [source(taxi_service)]
-    : taxi_state(available) & not moving(_, _)
++selected_customer(Id)
+    : collection_state(selection_ready)
+      & request_transportation(Id, Pickup, Destination)
+          [source(taxi_service)]
     <-
         !serve_request(Id, Pickup, Destination).
 
-
-+request_transportation(Id, Pickup, Destination)
-    [source(taxi_service)]
-    : not taxi_state(available) | moving(_, _)
++no_customer_selected
+    : collection_state(selection_ready)
     <-
-        -request_transportation(Id, Pickup, Destination)
-            [source(taxi_service)].
-
+        !reset_collection.
 
 +!serve_request(Id, Pickup, Destination)
     : taxi_state(available) & not moving(_, _)
@@ -30,8 +23,7 @@
         pickup;
         !navigate_to(Destination);
         dropoff;
-        -request_transportation(Id, Pickup, Destination)
-            [source(taxi_service)].
+        !reset_collection.
 
 
 -!serve_request(Id, Pickup, Destination)

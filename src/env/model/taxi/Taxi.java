@@ -1,8 +1,8 @@
 package model.taxi;
 
-import model.city.Route;
-import model.city.RouteSegment;
-import model.request.RequestId;
+import model.network.Route;
+import model.network.RouteSegment;
+import model.trip.RequestId;
 import model.trip.TripRequest;
 
 import java.util.Objects;
@@ -20,7 +20,8 @@ public class Taxi {
     private int currentSegmentIndex;
     private Movement activeMovement;
 
-
+    private double passengerDistanceTravelled;
+    private long earnedIncomeCents;
     private TripRequest currentRequest;
     private boolean passengerOnBoard;
     private RequestId lastCompletedRequestId;
@@ -88,8 +89,16 @@ public class Taxi {
 
             if (availableDistance < remainingDistance) {
 
+                double previousDistance =
+                        activeMovement.distanceTravelled();
+
                 activeMovement =
                         activeMovement.advance(availableDistance);
+
+                recordPassengerDistance(
+                        activeMovement.distanceTravelled()
+                                - previousDistance
+                );
 
                 if (!activeMovement.isCompleted()) {
                     return false;
@@ -98,6 +107,8 @@ public class Taxi {
                 availableDistance = 0.0;
 
             } else {
+
+                recordPassengerDistance(remainingDistance);
 
                 availableDistance -= remainingDistance;
             }
@@ -110,7 +121,9 @@ public class Taxi {
                     == activeRoute.segments().size()) {
 
                 activeMovement = null;
+
                 activeRoute = null;
+
                 currentSegmentIndex = 0;
 
                 return true;
@@ -145,15 +158,25 @@ public class Taxi {
         }
 
         if (currentNodeId != currentRequest.pickupNodeId()) {
+
             return false;
         }
+
+        passengerDistanceTravelled = 0.0;
 
         passengerOnBoard = true;
 
         return true;
     }
 
-    public synchronized boolean dropOff() {
+    public synchronized boolean dropOff(long fareCents) {
+
+        if (fareCents < 0) {
+
+            throw new IllegalArgumentException(
+                    "Fare must not be negative"
+            );
+        }
 
         if (currentRequest == null
                 || !passengerOnBoard
@@ -163,17 +186,33 @@ public class Taxi {
         }
 
         if (currentNodeId != currentRequest.destinationNodeId()) {
+
             return false;
         }
 
+        long updatedIncome = Math.addExact(
+                earnedIncomeCents,
+                fareCents
+        );
+
         lastCompletedRequestId = currentRequest.requestId();
 
+        earnedIncomeCents = updatedIncome;
+
         passengerOnBoard = false;
+        passengerDistanceTravelled = 0.0;
         currentRequest = null;
 
         return true;
     }
 
+    public synchronized double getPassengerDistanceTravelled() {
+        return passengerDistanceTravelled;
+    }
+
+    public synchronized long getEarnedIncomeCents() {
+        return earnedIncomeCents;
+    }
 
     public synchronized long getCurrentNode() {
         return currentNodeId;
@@ -235,7 +274,8 @@ public class Taxi {
                 new TaxiTransportationSnapshot(
                         getStatus(),
                         Optional.ofNullable(currentRequest)
-                )
+                ),
+                earnedIncomeCents
         );
     }
 
@@ -251,5 +291,12 @@ public class Taxi {
                 segment.distance(),
                 0.0
         );
+    }
+    private void recordPassengerDistance(double distance) {
+
+        if (passengerOnBoard) {
+
+            passengerDistanceTravelled += distance;
+        }
     }
 }

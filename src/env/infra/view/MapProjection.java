@@ -1,6 +1,6 @@
 package infra.view;
 
-import model.city.Node;
+import model.network.Node;
 
 import java.awt.geom.Point2D;
 import java.util.Collection;

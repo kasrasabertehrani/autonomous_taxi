@@ -1,6 +1,6 @@
 package infra.view;
 
-import model.city.RoadNetwork;
+import model.network.RoadNetwork;
 import model.taxi.Taxi;
 
 import javax.swing.JFrame;

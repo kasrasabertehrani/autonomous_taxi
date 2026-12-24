@@ -2,6 +2,8 @@ package infra.bootstrap;
 
 
 
+import application.clock.SimulationTimerService;
+import application.fare.TaxiFareSettlementService;
 import application.request.GeographicalTaxiRequestService;
 import application.clock.SimulationClock;
 import application.movement.TaxiMovementService;
@@ -9,8 +11,8 @@ import application.movement.TaxiMovementService;
 import infra.scheduler.SimulationScheduler;
 import infra.view.SimulationWindow;
 
-import model.city.AStar;
-import model.city.RoadNetwork;
+import model.network.AStar;
+import model.network.RoadNetwork;
 import model.taxi.Taxi;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -238,6 +240,8 @@ class SimulationRuntimeTest {
                 mock(AStar.class),
                 mock(TaxiMovementService.class),
                 mock(GeographicalTaxiRequestService.class),
+                mock(SimulationTimerService.class),
+                mock(TaxiFareSettlementService.class),
                 new SimulationClock(),
                 scheduler,
                 view

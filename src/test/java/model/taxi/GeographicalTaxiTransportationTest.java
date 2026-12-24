@@ -1,8 +1,8 @@
 package model.taxi;
 
-import model.city.Route;
-import model.city.RouteSegment;
-import model.request.RequestId;
+import model.network.Route;
+import model.network.RouteSegment;
+import model.trip.RequestId;
 
 import model.trip.TripRequest;
 import org.junit.jupiter.api.Test;
@@ -176,7 +176,7 @@ class GeographicalTaxiTransportationTest {
         moveTaxi(taxi, B, C);
 
         // Act
-        boolean result = taxi.dropOff();
+        boolean result = taxi.dropOff(0L);
 
         // Assert
         assertTrue(result);
@@ -202,7 +202,7 @@ class GeographicalTaxiTransportationTest {
         assertTrue(taxi.pickup());
 
         // Act
-        boolean result = taxi.dropOff();
+        boolean result = taxi.dropOff(0L);
 
         // Assert
         assertFalse(result);
@@ -235,7 +235,7 @@ class GeographicalTaxiTransportationTest {
         assertTrue(taxi.isMoving());
 
         // Act
-        boolean result = taxi.dropOff();
+        boolean result = taxi.dropOff(0L);
 
         // Assert
         assertFalse(result);
@@ -258,7 +258,7 @@ class GeographicalTaxiTransportationTest {
         assertTrue(taxi.acceptRequest(REQUEST));
 
         // Act
-        boolean result = taxi.dropOff();
+        boolean result = taxi.dropOff(0L);
 
         // Assert
         assertFalse(result);
@@ -279,7 +279,7 @@ class GeographicalTaxiTransportationTest {
         Taxi taxi = new Taxi(C);
 
         // Act
-        boolean result = taxi.dropOff();
+        boolean result = taxi.dropOff(0L);
 
         // Assert
         assertFalse(result);
@@ -306,8 +306,10 @@ class GeographicalTaxiTransportationTest {
                         new TaxiTransportationSnapshot(
                                 TaxiStatus.AVAILABLE,
                                 Optional.empty()
-                        )
+                        ),
+                        0L
                 ),
+
                 snapshot
         );
     }
@@ -337,7 +339,8 @@ class GeographicalTaxiTransportationTest {
                         new TaxiTransportationSnapshot(
                                 TaxiStatus.GOING_TO_PICKUP,
                                 Optional.of(REQUEST)
-                        )
+                        ),
+                        0L
                 ),
                 beforePickup
         );
@@ -350,7 +353,8 @@ class GeographicalTaxiTransportationTest {
                         new TaxiTransportationSnapshot(
                                 TaxiStatus.TRANSPORTING,
                                 Optional.of(REQUEST)
-                        )
+                        ),
+                        0L
                 ),
                 afterPickup
         );
@@ -440,7 +444,7 @@ class GeographicalTaxiTransportationTest {
 
         moveTaxi(taxi, A, B);
 
-        assertTrue(taxi.dropOff());
+        assertTrue(taxi.dropOff(0L));
 
         assertEquals(
                 Optional.of(firstRequest.requestId()),
@@ -453,7 +457,7 @@ class GeographicalTaxiTransportationTest {
 
         moveTaxi(taxi, B, C);
 
-        assertTrue(taxi.dropOff());
+        assertTrue(taxi.dropOff(0L));
 
         // Assert
         assertEquals(

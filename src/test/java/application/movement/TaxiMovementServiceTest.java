@@ -1,9 +1,9 @@
 package application.movement;
 
-import model.city.AStar;
-import model.city.Node;
-import model.city.RoadNetwork;
-import model.service.RoadNetworkService;
+import model.network.AStar;
+import model.network.Node;
+import model.network.RoadNetwork;
+import model.network.RoadNetworkService;
 import model.taxi.Movement;
 import model.taxi.Taxi;
 import model.taxi.TaxiSnapshot;

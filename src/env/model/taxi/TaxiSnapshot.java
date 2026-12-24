@@ -1,7 +1,9 @@
 package model.taxi;
 
+
 public record TaxiSnapshot(
         TaxiPositionSnapshot position,
-        TaxiTransportationSnapshot transportation
+        TaxiTransportationSnapshot transportation,
+        long earnedIncomeCents
 ) {
 }

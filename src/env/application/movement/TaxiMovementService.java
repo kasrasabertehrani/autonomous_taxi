@@ -1,9 +1,9 @@
 package application.movement;
 
 import application.clock.TickListener;
-import model.service.RoadNetworkService;
-import model.city.Route;
-import model.city.RouteFactory;
+import model.network.RoadNetworkService;
+import model.network.Route;
+import model.network.RouteFactory;
 import model.taxi.Taxi;
 
 import java.util.ArrayList;
