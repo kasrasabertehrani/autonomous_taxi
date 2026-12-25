@@ -64,6 +64,7 @@ public class GeographicalTaxiEnvironment extends Environment {
             );
 
             runtime = new SimulationBootstrap()
+                    .withTripEstimation()
                     .initializeWithView(
                             MAP_RESOURCE,
                             INITIAL_NODE_ID,

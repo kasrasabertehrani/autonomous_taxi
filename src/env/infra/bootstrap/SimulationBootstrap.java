@@ -4,12 +4,16 @@ import application.clock.SimulationClock;
 import application.clock.SimulationTimerService;
 import application.demand.DemandReplayService;
 import application.demand.DemandScheduleProvider;
+import application.estimation.EstimatingRequestDispatcher;
+import application.estimation.TripEstimationService;
 import application.network.RoadNetworkBuilder;
+import application.request.GeographicalTaxiRequestDispatcher;
 import application.request.GeographicalTaxiRequestService;
 import application.transportation.TaxiTransportationService;
 
 import infra.controller.dispatcher.JasonTaxiRequestDispatcher;
 import infra.controller.dispatcher.JasonTimerExpirationDispatcher;
+import infra.controller.dispatcher.JasonTripEstimateDispatcher;
 import infra.scheduler.SimulationScheduler;
 import infra.utils.OsmMapDataSource;
 import infra.view.SimulationWindow;
@@ -21,10 +25,27 @@ import model.network.RoadNetworkService;
 import model.taxi.Taxi;
 import model.time.Timer;
 import model.trip.fare.FarePolicy;
+import model.trip.planning.AStarRouteEstimator;
+import model.trip.planning.BruteForceTripPlanner;
 
 import java.util.Optional;
 
 public class SimulationBootstrap {
+
+    private boolean tripEstimation = false;
+
+    // Opt-in: send request_estimate after each request. Off by default so
+    // tests that supply their own estimates are not affected.
+/*
+#TODO requesting estimates causes some tests which use their own estimates to fail.
+Temporary workaround: tripEstimation is off by default.
+ */
+    public SimulationBootstrap withTripEstimation() {
+
+        this.tripEstimation = true;
+
+        return this;
+    }
 
     // Initialization without view
 
@@ -141,7 +162,13 @@ public class SimulationBootstrap {
                         roadNetworkService,
                         taxi,
                         timer,
-                        new JasonTaxiRequestDispatcher()
+                        createRequestDispatcher(
+                                roadNetwork,
+                                aStar,
+                                taxi,
+                                taxiSpeed,
+                                farePolicy
+                        )
                 );
 
         SimulationTimerService timerService =
@@ -239,5 +266,42 @@ public class SimulationBootstrap {
 
             throw e;
         }
+    }
+
+    // With trip estimation, each request is followed by its request_estimate
+
+    private GeographicalTaxiRequestDispatcher createRequestDispatcher(
+            RoadNetwork roadNetwork,
+            AStar aStar,
+            Taxi taxi,
+            double taxiSpeed,
+            FarePolicy farePolicy
+    ) {
+
+        GeographicalTaxiRequestDispatcher requestDispatcher =
+                new JasonTaxiRequestDispatcher();
+
+        if (!tripEstimation) {
+            return requestDispatcher;
+        }
+
+        TripEstimationService estimationService =
+                new TripEstimationService(
+                        new BruteForceTripPlanner(
+                                new AStarRouteEstimator(
+                                        roadNetwork,
+                                        aStar,
+                                        taxiSpeed
+                                )
+                        ),
+                        farePolicy
+                );
+
+        return new EstimatingRequestDispatcher(
+                requestDispatcher,
+                estimationService,
+                taxi,
+                new JasonTripEstimateDispatcher()
+        );
     }
 }
