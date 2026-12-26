@@ -4,7 +4,6 @@ import application.clock.SimulationClock;
 import application.clock.SimulationTimerService;
 import application.demand.DemandReplayService;
 import application.demand.DemandScheduleProvider;
-import application.estimation.EstimatingRequestDispatcher;
 import application.estimation.TripEstimationService;
 import application.network.RoadNetworkBuilder;
 import application.request.GeographicalTaxiRequestDispatcher;
@@ -158,17 +157,14 @@ Temporary workaround: tripEstimation is off by default.
                 );
 
         GeographicalTaxiRequestService requestService =
-                new GeographicalTaxiRequestService(
+                createRequestService(
                         roadNetworkService,
+                        roadNetwork,
+                        aStar,
                         taxi,
                         timer,
-                        createRequestDispatcher(
-                                roadNetwork,
-                                aStar,
-                                taxi,
-                                taxiSpeed,
-                                farePolicy
-                        )
+                        taxiSpeed,
+                        farePolicy
                 );
 
         SimulationTimerService timerService =
@@ -270,10 +266,12 @@ Temporary workaround: tripEstimation is off by default.
 
     // With trip estimation, each request is followed by its request_estimate
 
-    private GeographicalTaxiRequestDispatcher createRequestDispatcher(
+    private GeographicalTaxiRequestService createRequestService(
+            RoadNetworkService roadNetworkService,
             RoadNetwork roadNetwork,
             AStar aStar,
             Taxi taxi,
+            Timer timer,
             double taxiSpeed,
             FarePolicy farePolicy
     ) {
@@ -282,7 +280,13 @@ Temporary workaround: tripEstimation is off by default.
                 new JasonTaxiRequestDispatcher();
 
         if (!tripEstimation) {
-            return requestDispatcher;
+
+            return new GeographicalTaxiRequestService(
+                    roadNetworkService,
+                    taxi,
+                    timer,
+                    requestDispatcher
+            );
         }
 
         TripEstimationService estimationService =
@@ -297,10 +301,12 @@ Temporary workaround: tripEstimation is off by default.
                         farePolicy
                 );
 
-        return new EstimatingRequestDispatcher(
+        return new GeographicalTaxiRequestService(
+                roadNetworkService,
+                taxi,
+                timer,
                 requestDispatcher,
                 estimationService,
-                taxi,
                 new JasonTripEstimateDispatcher()
         );
     }
