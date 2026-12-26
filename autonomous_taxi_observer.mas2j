@@ -1,0 +1,11 @@
+MAS autonomous_taxi_observer {
+
+    infrastructure: Local
+
+    environment: infra.controller.ObserverTaxiEnvironment
+
+    agents:
+        taxi taxi_observer.asl;
+
+    aslSourcePath: "src/agt";
+}
