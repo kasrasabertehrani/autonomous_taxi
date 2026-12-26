@@ -260,6 +260,7 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
     void shouldSupportConsecutiveCollectionCycles()
             throws Exception {
 
+        // Arrange
         try (SimulationRuntime runtime =
                      createCollectionRuntime();
 
@@ -269,12 +270,17 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
 
             awaitReadyAgent(taxi);
 
-            // First collection cycle
+            TripRequest firstRequest =
+                    createRequest("request-1");
+
+            TripRequest secondRequest =
+                    createRequest("request-2");
+
+            // 1. First collection cycle
+
             assertTrue(
                     runtime.requestService()
-                            .processRequest(
-                                    createRequest("request-1")
-                            )
+                            .processRequest(firstRequest)
             );
 
             await()
@@ -287,6 +293,10 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                             )
                     );
 
+            // Wait for the automatically generated estimate
+            awaitRequestEstimates(taxi, firstRequest);
+
+            // Complete the first collection window
             runtime.clock().tick(TIMER_DEADLINE);
 
             await()
@@ -296,8 +306,11 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                             completedBatch("request-1")
                     ));
 
-            // Simulate the completion of customer selection
-            // and execution of the selected journey.
+            assertTrue(runtime.timerService().isCompleted());
+
+            // 2. Simulate completion of customer selection
+            // and execution of the selected journey
+
             taxi.receiveMsg(
                     new Message(
                             "tell",
@@ -319,6 +332,13 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                             "timer_expired[source(timer_service)]"
                     );
 
+            Literal anyEstimate =
+                    ASSyntax.parseLiteral(
+                            "request_estimate(_, _, _)"
+                    );
+
+            // 3. Verify that the first collection has been reset
+
             await()
                     .atMost(TIMEOUT)
                     .until(() ->
@@ -339,19 +359,23 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                                     taxi,
                                     expirationNotification
                             )
+                                    && !agentBelieves(
+                                    taxi,
+                                    anyEstimate
+                            )
                     );
 
-            // Wait without receiving requests
+            // 4. Wait without receiving requests
+
             runtime.clock().tick(30.0);
 
             assertTrue(runtime.timerService().isReady());
 
-            // Second collection cycle
+            // 5. Second collection cycle
+
             assertTrue(
                     runtime.requestService()
-                            .processRequest(
-                                    createRequest("request-2")
-                            )
+                            .processRequest(secondRequest)
             );
 
             await()
@@ -364,6 +388,10 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                             )
                     );
 
+            // Wait for the new automatically generated estimate
+            awaitRequestEstimates(taxi, secondRequest);
+
+            // Complete the second collection window
             runtime.clock().tick(TIMER_DEADLINE);
 
             await()
@@ -373,11 +401,27 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
                             completedBatch("request-2")
                     ));
 
+            // 6. Verify independence of collection cycles
+
             assertTrue(runtime.timerService().isCompleted());
 
             assertFalse(agentBelieves(
                     taxi,
                     requestBelief("request-1")
+            ));
+
+            assertFalse(agentBelieves(
+                    taxi,
+                    ASSyntax.parseLiteral(
+                            "request_estimate(\"request-1\", _, _)"
+                    )
+            ));
+
+            assertTrue(agentBelieves(
+                    taxi,
+                    ASSyntax.parseLiteral(
+                            "request_estimate(\"request-2\", _, _)"
+                    )
             ));
         }
     }
@@ -396,15 +440,17 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
             DemandSchedule schedule
     ) throws Exception {
 
-        return new SimulationBootstrap().initialize(
-                MAP_RESOURCE,
-                A,
-                TAXI_SPEED,
-                TICK_INTERVAL,
-                TIMER_DEADLINE,
-                DEFAULT_FARE_POLICY,
-                () -> schedule
-        );
+        return new SimulationBootstrap()
+                .withTripEstimation()
+                .initialize(
+                        MAP_RESOURCE,
+                        A,
+                        TAXI_SPEED,
+                        TICK_INTERVAL,
+                        TIMER_DEADLINE,
+                        DEFAULT_FARE_POLICY,
+                        () -> schedule
+                );
     }
 
     // Agent helpers
@@ -908,12 +954,7 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
 
             for (String requestId : requestIds) {
 
-                assertTrue(
-                        runtime.requestService()
-                                .processRequest(
-                                        createRequest(requestId)
-                                )
-                );
+                sendRequestBelief(taxi, requestId);
             }
 
             // 5. Wait for the agent to collect all requests
@@ -1047,6 +1088,20 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
 
         assertTrue(
                 taxi.advanceMovement(distance / TAXI_SPEED)
+        );
+    }
+    private void sendRequestBelief(
+            LocalAgArch taxi,
+            String requestId
+    ) {
+
+        taxi.receiveMsg(
+                new Message(
+                        "tell",
+                        "taxi_service",
+                        "taxi",
+                        requestBelief(requestId)
+                )
         );
     }
 

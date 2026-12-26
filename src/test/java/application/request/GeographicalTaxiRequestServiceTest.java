@@ -1,14 +1,14 @@
 package application.request;
 
-
+import application.estimation.TripEstimate;
+import application.estimation.TripEstimationService;
+import model.network.RoadNetworkService;
 import model.network.Route;
 import model.network.RouteSegment;
-import model.time.Timer;
-import model.trip.RequestId;
-import model.network.RoadNetworkService;
 import model.taxi.Taxi;
 import model.taxi.TaxiSnapshot;
-
+import model.time.Timer;
+import model.trip.RequestId;
 import model.trip.TripRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,6 +16,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -27,25 +28,42 @@ class GeographicalTaxiRequestServiceTest {
     private static final long C = 3L;
 
     private static final TripRequest REQUEST =
-            new TripRequest(
+            TripRequest.direct(
                     new RequestId("request-1"),
                     B,
-                    C,
-                    List.of(),
-                    List.of()
+                    C
             );
 
     private static final TripRequest SECOND_REQUEST =
-            new TripRequest(
+            TripRequest.direct(
                     new RequestId("request-2"),
                     A,
-                    B,
-                    List.of(),
-                    List.of()
+                    B
+            );
+
+    private static final TripEstimate ESTIMATE =
+            new TripEstimate(
+                    REQUEST.requestId(),
+                    650L,
+                    300.0,
+                    5000.0,
+                    3000.0,
+                    2000.0
+            );
+
+    private static final TripEstimate SECOND_ESTIMATE =
+            new TripEstimate(
+                    SECOND_REQUEST.requestId(),
+                    350L,
+                    100.0,
+                    1000.0,
+                    1000.0,
+                    0.0
             );
 
     private Taxi taxi;
     private RoadNetworkService roadNetworkService;
+    private TripEstimationService estimationService;
     private GeographicalTaxiRequestDispatcher dispatcher;
     private GeographicalTaxiRequestService service;
 
@@ -57,6 +75,9 @@ class GeographicalTaxiRequestServiceTest {
         roadNetworkService =
                 mock(RoadNetworkService.class);
 
+        estimationService =
+                mock(TripEstimationService.class);
+
         dispatcher =
                 mock(GeographicalTaxiRequestDispatcher.class);
 
@@ -64,7 +85,8 @@ class GeographicalTaxiRequestServiceTest {
                 roadNetworkService,
                 taxi,
                 new Timer(15.0),
-                dispatcher
+                dispatcher,
+                estimationService
         );
     }
 
@@ -78,7 +100,10 @@ class GeographicalTaxiRequestServiceTest {
         when(roadNetworkService.isRequestFeasible(A, REQUEST))
                 .thenReturn(true);
 
-        when(dispatcher.dispatch(REQUEST))
+        when(estimationService.estimate(A, REQUEST))
+                .thenReturn(Optional.of(ESTIMATE));
+
+        when(dispatcher.dispatch(REQUEST, ESTIMATE))
                 .thenReturn(dispatchResult);
 
         TaxiSnapshot originalSnapshot = taxi.getSnapshot();
@@ -92,7 +117,11 @@ class GeographicalTaxiRequestServiceTest {
         verify(roadNetworkService)
                 .isRequestFeasible(A, REQUEST);
 
-        verify(dispatcher).dispatch(REQUEST);
+        verify(estimationService)
+                .estimate(A, REQUEST);
+
+        verify(dispatcher)
+                .dispatch(REQUEST, ESTIMATE);
 
         assertEquals(originalSnapshot, taxi.getSnapshot());
     }
@@ -115,7 +144,10 @@ class GeographicalTaxiRequestServiceTest {
         verify(roadNetworkService)
                 .isRequestFeasible(A, REQUEST);
 
-        verifyNoInteractions(dispatcher);
+        verifyNoInteractions(
+                estimationService,
+                dispatcher
+        );
 
         assertEquals(originalSnapshot, taxi.getSnapshot());
     }
@@ -140,7 +172,11 @@ class GeographicalTaxiRequestServiceTest {
         // Assert
         assertFalse(result);
 
-        verifyNoInteractions(roadNetworkService, dispatcher);
+        verifyNoInteractions(
+                roadNetworkService,
+                estimationService,
+                dispatcher
+        );
 
         assertEquals(originalSnapshot, taxi.getSnapshot());
     }
@@ -165,12 +201,17 @@ class GeographicalTaxiRequestServiceTest {
         TaxiSnapshot originalSnapshot = taxi.getSnapshot();
 
         // Act
-        boolean result = service.processRequest(SECOND_REQUEST);
+        boolean result =
+                service.processRequest(SECOND_REQUEST);
 
         // Assert
         assertFalse(result);
 
-        verifyNoInteractions(roadNetworkService, dispatcher);
+        verifyNoInteractions(
+                roadNetworkService,
+                estimationService,
+                dispatcher
+        );
 
         assertEquals(originalSnapshot, taxi.getSnapshot());
     }
@@ -182,14 +223,23 @@ class GeographicalTaxiRequestServiceTest {
         when(roadNetworkService.isRequestFeasible(A, REQUEST))
                 .thenReturn(true);
 
-        when(roadNetworkService.isRequestFeasible(A, SECOND_REQUEST))
+        when(roadNetworkService.isRequestFeasible(
+                A, SECOND_REQUEST
+        )).thenReturn(true);
+
+        when(estimationService.estimate(A, REQUEST))
+                .thenReturn(Optional.of(ESTIMATE));
+
+        when(estimationService.estimate(A, SECOND_REQUEST))
+                .thenReturn(Optional.of(SECOND_ESTIMATE));
+
+        when(dispatcher.dispatch(REQUEST, ESTIMATE))
                 .thenReturn(true);
 
-        when(dispatcher.dispatch(REQUEST))
-                .thenReturn(true);
-
-        when(dispatcher.dispatch(SECOND_REQUEST))
-                .thenReturn(true);
+        when(dispatcher.dispatch(
+                SECOND_REQUEST,
+                SECOND_ESTIMATE
+        )).thenReturn(true);
 
         TaxiSnapshot originalSnapshot = taxi.getSnapshot();
 
@@ -204,8 +254,17 @@ class GeographicalTaxiRequestServiceTest {
         verify(roadNetworkService)
                 .isRequestFeasible(A, SECOND_REQUEST);
 
-        verify(dispatcher).dispatch(REQUEST);
-        verify(dispatcher).dispatch(SECOND_REQUEST);
+        verify(estimationService)
+                .estimate(A, REQUEST);
+
+        verify(estimationService)
+                .estimate(A, SECOND_REQUEST);
+
+        verify(dispatcher)
+                .dispatch(REQUEST, ESTIMATE);
+
+        verify(dispatcher)
+                .dispatch(SECOND_REQUEST, SECOND_ESTIMATE);
 
         assertEquals(originalSnapshot, taxi.getSnapshot());
         assertTrue(taxi.isAvailable());

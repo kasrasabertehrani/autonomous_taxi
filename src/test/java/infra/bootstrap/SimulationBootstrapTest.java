@@ -43,7 +43,8 @@ class SimulationBootstrapTest {
     private static final long TICK_INTERVAL = 50;
 
     private final SimulationBootstrap bootstrap =
-            new SimulationBootstrap();
+            new SimulationBootstrap()
+                    .withTripEstimation();
 
     @Test
     void shouldInitializeSimulationWithRealRoadNetwork()
@@ -293,24 +294,31 @@ class SimulationBootstrapTest {
 
                 verify(provider, times(1)).load();
 
-                // Before release time
+                // 1. Before release time
+
                 runtime.clock().tick(4.0);
 
                 verify(taxiAgent, never())
                         .receiveMsg(any(Message.class));
 
-                // Reach scheduled release time
+                // 2. Reach scheduled release time
+
                 runtime.clock().tick(1.0);
 
                 ArgumentCaptor<Message> captor =
                         ArgumentCaptor.forClass(Message.class);
 
-                verify(taxiAgent).receiveMsg(captor.capture());
+                verify(taxiAgent, times(2))
+                        .receiveMsg(captor.capture());
+
+                List<Message> messages = captor.getAllValues();
 
                 TripRequest expectedRequest =
                         DemandScenarios.basicTransportation()
                                 .getFirst()
                                 .request();
+
+                // 3. Verify transportation request
 
                 Literal expectedContent = ASSyntax.createLiteral(
                         "request_transportation",
@@ -325,15 +333,49 @@ class SimulationBootstrapTest {
                         )
                 );
 
+                Message requestMessage = messages.get(0);
+
                 assertEquals(
-                        expectedContent,
-                        captor.getValue().getPropCont()
+                        "taxi_service",
+                        requestMessage.getSender()
                 );
 
-                // Verify that the request is not released again
+                assertEquals(
+                        expectedContent,
+                        requestMessage.getPropCont()
+                );
+
+                // 4. Verify corresponding trip estimate
+
+                Message estimateMessage = messages.get(1);
+
+                assertEquals(
+                        "taxi_service",
+                        estimateMessage.getSender()
+                );
+
+                Literal estimateContent =
+                        (Literal) estimateMessage.getPropCont();
+
+                assertEquals(
+                        "request_estimate",
+                        estimateContent.getFunctor()
+                );
+
+                assertEquals(3, estimateContent.getArity());
+
+                assertEquals(
+                        ASSyntax.createString(
+                                expectedRequest.requestId().id()
+                        ),
+                        estimateContent.getTerm(0)
+                );
+
+                // 5. Verify neither message is dispatched again
+
                 runtime.clock().tick(1.0);
 
-                verify(taxiAgent, times(1))
+                verify(taxiAgent, times(2))
                         .receiveMsg(any(Message.class));
 
                 verify(provider, times(1)).load();

@@ -12,12 +12,14 @@ import jason.asSemantics.Unifier;
 import jason.asSyntax.ASSyntax;
 import jason.asSyntax.Literal;
 import jason.infra.local.LocalAgArch;
+import model.trip.TripRequest;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class JasonIntegrationFixture {
 
@@ -86,4 +88,113 @@ public class JasonIntegrationFixture {
     public static boolean agentBelieves(LocalAgArch agent, Literal belief) {
         return agent.getTS().getAg().believes(belief, new Unifier());
     }
+
+    public static void awaitRequestEstimates(
+            LocalAgArch taxi,
+            TripRequest... requests
+    ) throws Exception {
+
+        List<Literal> estimates = new ArrayList<>();
+
+        for (TripRequest request : requests) {
+
+            estimates.add(
+                    ASSyntax.parseLiteral(
+                            "request_estimate(\""
+                                    + request.requestId().id()
+                                    + "\", _, _)"
+                    )
+            );
+        }
+
+        await()
+                .atMost(AGENT_TIMEOUT)
+                .until(() ->
+                        estimates.stream()
+                                .allMatch(estimate ->
+                                        agentBelieves(taxi, estimate)
+                                )
+                );
+    }
+
+    public static void assertHigherRevenueRate(
+            SimulationRuntime runtime,
+            TripRequest preferred,
+            TripRequest alternative
+    ) {
+
+        long taxiNode = runtime.taxi().getCurrentNode();
+
+        double preferredRate = expectedRevenueRate(
+                runtime,
+                taxiNode,
+                preferred
+        );
+
+        double alternativeRate = expectedRevenueRate(
+                runtime,
+                taxiNode,
+                alternative
+        );
+
+        assertTrue(
+                preferredRate > alternativeRate,
+                "The preferred request must have a higher revenue rate"
+        );
+    }
+
+    private static double expectedRevenueRate(
+            SimulationRuntime runtime,
+            long taxiNode,
+            TripRequest request
+    ) {
+
+        double approachDistance = routeDistance(
+                runtime,
+                taxiNode,
+                request.pickupNodeId()
+        );
+
+        double paidDistance = routeDistance(
+                runtime,
+                request.pickupNodeId(),
+                request.destinationNodeId()
+        );
+
+        long fare = DEFAULT_FARE_POLICY.calculateFare(
+                paidDistance
+        );
+
+        double serviceTime =
+                (approachDistance + paidDistance) / TAXI_SPEED;
+
+        assertTrue(serviceTime > 0.0);
+
+        return fare / serviceTime;
+    }
+
+    private static double routeDistance(
+            SimulationRuntime runtime,
+            long from,
+            long to
+    ) {
+
+        List<Long> path = runtime.aStar().findPath(from, to);
+
+        assertFalse(path.isEmpty());
+
+        double distance = 0.0;
+
+        for (int i = 0; i < path.size() - 1; i++) {
+
+            distance += runtime.roadNetwork()
+                    .findEdge(path.get(i), path.get(i + 1))
+                    .orElseThrow()
+                    .cost();
+        }
+
+        return distance;
+    }
+
+
 }

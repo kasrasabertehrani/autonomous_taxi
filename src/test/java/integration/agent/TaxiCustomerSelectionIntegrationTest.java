@@ -13,6 +13,7 @@ import jason.infra.local.LocalAgArch;
 import model.trip.RequestId;
 import model.trip.TripRequest;
 
+import model.trip.fare.FarePolicy;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -63,8 +64,14 @@ class TaxiCustomerSelectionIntegrationTest
 
             TripRequest secondRequest = TripRequest.direct(
                     new RequestId("request-2"),
-                    C,
+                    A,
                     B
+            );
+
+            assertHigherRevenueRate(
+                    runtime,
+                    secondRequest,
+                    firstRequest
             );
 
             sendBelief(
@@ -72,15 +79,6 @@ class TaxiCustomerSelectionIntegrationTest
                     "selection_strategy(revenue_maximization)"
             );
 
-            sendBelief(
-                    taxi,
-                    "request_estimate(\"request-1\", 600, 120)"
-            );
-
-            sendBelief(
-                    taxi,
-                    "request_estimate(\"request-2\", 1000, 100)"
-            );
 
             await()
                     .atMost(AGENT_TIMEOUT)
@@ -89,18 +87,6 @@ class TaxiCustomerSelectionIntegrationTest
                                     taxi,
                                     ASSyntax.parseLiteral(
                                             "selection_strategy(revenue_maximization)"
-                                    )
-                            )
-                                    && agentBelieves(
-                                    taxi,
-                                    ASSyntax.parseLiteral(
-                                            "request_estimate(\"request-1\", 600, 120)"
-                                    )
-                            )
-                                    && agentBelieves(
-                                    taxi,
-                                    ASSyntax.parseLiteral(
-                                            "request_estimate(\"request-2\", 1000, 100)"
                                     )
                             )
                     );
@@ -138,11 +124,17 @@ class TaxiCustomerSelectionIntegrationTest
                                     ASSyntax.createLiteral(
                                             "request_transportation",
                                             ASSyntax.createString("request-2"),
-                                            ASSyntax.createNumber(C),
+                                            ASSyntax.createNumber(A),
                                             ASSyntax.createNumber(B)
                                     )
                             )
                     );
+
+            awaitRequestEstimates(
+                    taxi,
+                    firstRequest,
+                    secondRequest
+            );
 
             // Advance time without reaching the deadline
             runtime.clock().tick(9.0);
@@ -184,15 +176,24 @@ class TaxiCustomerSelectionIntegrationTest
     private SimulationRuntime createSelectionRuntime()
             throws Exception {
 
-        return new SimulationBootstrap().initialize(
-                "/filtered_map.osm",
-                A,
-                TAXI_SPEED,
-                50,
-                TIMER_DEADLINE,
-                DEFAULT_FARE_POLICY,
-                EMPTY_DEMAND_PROVIDER
-        );
+        return createSelectionRuntime(DEFAULT_FARE_POLICY);
+    }
+
+    private SimulationRuntime createSelectionRuntime(
+            FarePolicy farePolicy
+    ) throws Exception {
+
+        return new SimulationBootstrap()
+                .withTripEstimation()
+                .initialize(
+                        "/filtered_map.osm",
+                        A,
+                        TAXI_SPEED,
+                        50,
+                        TIMER_DEADLINE,
+                        farePolicy,
+                        EMPTY_DEMAND_PROVIDER
+                );
     }
     @Test
     void shouldResetCollectionAfterCompletingSelectedRequest()
@@ -232,21 +233,17 @@ class TaxiCustomerSelectionIntegrationTest
                     B,
                     C
             );
+            assertHigherRevenueRate(
+                    runtime,
+                    selectedRequest,
+                    otherRequest
+            );
 
             sendBelief(
                     taxi,
                     "selection_strategy(revenue_maximization)"
             );
 
-            sendBelief(
-                    taxi,
-                    "request_estimate(\"request-1\", 1000, 100)"
-            );
-
-            sendBelief(
-                    taxi,
-                    "request_estimate(\"request-2\", 600, 120)"
-            );
 
             await()
                     .atMost(AGENT_TIMEOUT)
@@ -257,18 +254,7 @@ class TaxiCustomerSelectionIntegrationTest
                                             "selection_strategy(revenue_maximization)"
                                     )
                             )
-                                    && agentBelieves(
-                                    taxi,
-                                    ASSyntax.parseLiteral(
-                                            "request_estimate(\"request-1\", 1000, 100)"
-                                    )
-                            )
-                                    && agentBelieves(
-                                    taxi,
-                                    ASSyntax.parseLiteral(
-                                            "request_estimate(\"request-2\", 600, 120)"
-                                    )
-                            )
+
                     );
 
             // Submit transportation requests
@@ -305,6 +291,12 @@ class TaxiCustomerSelectionIntegrationTest
                                     )
                             )
                     );
+
+            awaitRequestEstimates(
+                    taxi,
+                    selectedRequest,
+                    otherRequest
+            );
 
             // Act: complete the collection window
 
@@ -409,7 +401,9 @@ class TaxiCustomerSelectionIntegrationTest
             throws Exception {
 
         // Arrange
-        try (SimulationRuntime runtime = createSelectionRuntime();
+        try (SimulationRuntime runtime =
+                     createSelectionRuntime(new FarePolicy(0L, 0L));
+
              JasonTestRunner runner = createRunner(runtime)) {
 
             LocalAgArch taxi = startAgent(runner, TAXI_CONFIG);
@@ -442,11 +436,7 @@ class TaxiCustomerSelectionIntegrationTest
                     "selection_strategy(revenue_maximization)"
             );
 
-            // Provide an invalid fare estimation
-            sendBelief(
-                    taxi,
-                    "request_estimate(\"request-1\", 0, 100)"
-            );
+
 
             await()
                     .atMost(AGENT_TIMEOUT)
@@ -455,12 +445,6 @@ class TaxiCustomerSelectionIntegrationTest
                                     taxi,
                                     ASSyntax.parseLiteral(
                                             "selection_strategy(revenue_maximization)"
-                                    )
-                            )
-                                    && agentBelieves(
-                                    taxi,
-                                    ASSyntax.parseLiteral(
-                                            "request_estimate(\"request-1\", 0, 100)"
                                     )
                             )
                     );

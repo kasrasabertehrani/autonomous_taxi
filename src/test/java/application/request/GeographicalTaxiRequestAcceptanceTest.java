@@ -1,6 +1,7 @@
 
 package application.request;
 
+import application.estimation.TripEstimationService;
 import model.network.*;
 import model.time.Timer;
 import model.trip.RequestId;
@@ -29,6 +30,7 @@ class GeographicalTaxiRequestAcceptanceTest {
     private static final long B = 2L;
     private static final long C = 3L;
     private static final long D = 4L;
+    private TripEstimationService estimationService;
 
     TripRequest REQUEST = new TripRequest(
             new RequestId("request-1"),
@@ -71,17 +73,24 @@ class GeographicalTaxiRequestAcceptanceTest {
                         new AStar(roadNetwork)
                 );
 
+        estimationService = mock(TripEstimationService.class);
+
         service = new GeographicalTaxiRequestService(
                 roadNetworkService,
                 taxi,
                 new Timer(15.0),
-                dispatcher
+                dispatcher,
+                estimationService
         );
     }
 
     @AfterEach
-    void verifyNoRequestDispatch() {
-        verifyNoInteractions(dispatcher);
+    void verifyNoRequestProcessing() {
+
+        verifyNoInteractions(
+                estimationService,
+                dispatcher
+        );
     }
 
     @ParameterizedTest(name = "{0}")
