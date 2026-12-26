@@ -1,0 +1,14 @@
+// Adds the runObserver task without editing build.gradle:
+//   bash ./gradlew -I observer.gradle runObserver
+allprojects {
+    afterEvaluate { project ->
+        project.tasks.register('runObserver', JavaExec) {
+            group = 'Jason'
+            description = 'Runs the simulation with three requests and the observer view'
+            dependsOn 'classes'
+            mainClass = 'jason.infra.local.RunLocalMAS'
+            args 'autonomous_taxi_observer.mas2j'
+            classpath = project.sourceSets.main.runtimeClasspath
+        }
+    }
+}
