@@ -1,11 +1,14 @@
 package application.request;
 
 
+import application.estimation.TripEstimate;
 import model.trip.TripRequest;
 
 public interface GeographicalTaxiRequestDispatcher {
 
+
     boolean dispatch(
-            TripRequest request
+            TripRequest request,
+            TripEstimate estimate
     );
 }

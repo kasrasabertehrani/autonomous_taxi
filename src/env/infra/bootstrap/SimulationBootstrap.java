@@ -4,16 +4,13 @@ import application.clock.SimulationClock;
 import application.clock.SimulationTimerService;
 import application.demand.DemandReplayService;
 import application.demand.DemandScheduleProvider;
-import application.estimation.EstimatingRequestDispatcher;
 import application.estimation.TripEstimationService;
 import application.network.RoadNetworkBuilder;
-import application.request.GeographicalTaxiRequestDispatcher;
 import application.request.GeographicalTaxiRequestService;
 import application.transportation.TaxiTransportationService;
 
 import infra.controller.dispatcher.JasonTaxiRequestDispatcher;
 import infra.controller.dispatcher.JasonTimerExpirationDispatcher;
-import infra.controller.dispatcher.JasonTripEstimateDispatcher;
 import infra.scheduler.SimulationScheduler;
 import infra.utils.OsmMapDataSource;
 import infra.view.SimulationWindow;
@@ -32,20 +29,9 @@ import java.util.Optional;
 
 public class SimulationBootstrap {
 
-    private boolean tripEstimation = false;
 
-    // Opt-in: send request_estimate after each request. Off by default so
-    // tests that supply their own estimates are not affected.
-/*
-#TODO requesting estimates causes some tests which use their own estimates to fail.
-Temporary workaround: tripEstimation is off by default.
- */
-    public SimulationBootstrap withTripEstimation() {
 
-        this.tripEstimation = true;
 
-        return this;
-    }
 
     // Initialization without view
 
@@ -150,10 +136,24 @@ Temporary workaround: tripEstimation is off by default.
 
         // 4. Construct application services
 
+// 4. Construct application services
+
         TaxiTransportationService transportationService =
                 new TaxiTransportationService(
                         roadNetworkService,
                         taxi,
+                        farePolicy
+                );
+
+        TripEstimationService estimationService =
+                new TripEstimationService(
+                        new BruteForceTripPlanner(
+                                new AStarRouteEstimator(
+                                        roadNetwork,
+                                        aStar,
+                                        taxiSpeed
+                                )
+                        ),
                         farePolicy
                 );
 
@@ -162,13 +162,8 @@ Temporary workaround: tripEstimation is off by default.
                         roadNetworkService,
                         taxi,
                         timer,
-                        createRequestDispatcher(
-                                roadNetwork,
-                                aStar,
-                                taxi,
-                                taxiSpeed,
-                                farePolicy
-                        )
+                        new JasonTaxiRequestDispatcher(),
+                        estimationService
                 );
 
         SimulationTimerService timerService =
@@ -268,40 +263,5 @@ Temporary workaround: tripEstimation is off by default.
         }
     }
 
-    // With trip estimation, each request is followed by its request_estimate
 
-    private GeographicalTaxiRequestDispatcher createRequestDispatcher(
-            RoadNetwork roadNetwork,
-            AStar aStar,
-            Taxi taxi,
-            double taxiSpeed,
-            FarePolicy farePolicy
-    ) {
-
-        GeographicalTaxiRequestDispatcher requestDispatcher =
-                new JasonTaxiRequestDispatcher();
-
-        if (!tripEstimation) {
-            return requestDispatcher;
-        }
-
-        TripEstimationService estimationService =
-                new TripEstimationService(
-                        new BruteForceTripPlanner(
-                                new AStarRouteEstimator(
-                                        roadNetwork,
-                                        aStar,
-                                        taxiSpeed
-                                )
-                        ),
-                        farePolicy
-                );
-
-        return new EstimatingRequestDispatcher(
-                requestDispatcher,
-                estimationService,
-                taxi,
-                new JasonTripEstimateDispatcher()
-        );
-    }
 }

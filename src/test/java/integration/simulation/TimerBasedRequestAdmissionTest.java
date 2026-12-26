@@ -4,6 +4,8 @@ import infra.bootstrap.SimulationBootstrap;
 import infra.bootstrap.SimulationRuntime;
 
 import jason.asSemantics.Message;
+import jason.asSyntax.ASSyntax;
+import jason.asSyntax.Literal;
 import jason.infra.local.BaseLocalMAS;
 import jason.infra.local.LocalAgArch;
 
@@ -252,56 +254,91 @@ class TimerBasedRequestAdmissionTest {
         );
 
         try (SimulationRuntime runtime =
-                     new SimulationBootstrap().initialize(
-                             MAP_RESOURCE,
-                             A,
-                             TAXI_SPEED,
-                             TICK_INTERVAL,
-                             TIMER_DEADLINE,
-                             DEFAULT_FARE_POLICY,
-                             () -> schedule
-                     )) {
+                     new SimulationBootstrap()
+                             .initialize(
+                                     MAP_RESOURCE,
+                                     A,
+                                     TAXI_SPEED,
+                                     TICK_INTERVAL,
+                                     TIMER_DEADLINE,
+                                     DEFAULT_FARE_POLICY,
+                                     () -> schedule
+                             )) {
 
             assertTrue(runtime.timerService().startTimer());
 
-            // Before deadline
+            // 1. Before deadline
+
             runtime.clock().tick(9.0);
 
             assertTrue(runtime.timerService().isRunning());
 
             verifyRequestDispatches(1);
 
-            // Exactly at deadline
+            // 2. Exactly at deadline
+
             runtime.clock().tick(1.0);
 
             assertTrue(runtime.timerService().isCompleted());
 
             verifyRequestDispatches(1);
 
-            // After deadline
+            // 3. After deadline
+
             runtime.clock().tick(1.0);
 
             verifyRequestDispatches(1);
 
-            // Only the first request and expiration
-            // notification should have been delivered
+            // 4. Verify all dispatched messages
 
             ArgumentCaptor<Message> captor =
                     ArgumentCaptor.forClass(Message.class);
 
-            verify(taxiAgent, times(2))
+            verify(taxiAgent, times(3))
                     .receiveMsg(captor.capture());
 
             List<Message> messages = captor.getAllValues();
 
+            // First message: transportation request
+
+            assertTrue(isTaxiMessage(
+                    messages.getFirst(),
+                    "request_transportation"
+            ));
+
+            Literal request =
+                    (Literal) messages.get(0).getPropCont();
+
             assertEquals(
-                    "taxi_service",
-                    messages.get(0).getSender()
+                    ASSyntax.createString("request-1"),
+                    request.getTerm(0)
             );
+
+            // Second message: corresponding trip estimate
+
+            assertTrue(isTaxiMessage(
+                    messages.get(1),
+                    "request_estimate"
+            ));
+
+            Literal estimate =
+                    (Literal) messages.get(1).getPropCont();
+
+            assertEquals(
+                    ASSyntax.createString("request-1"),
+                    estimate.getTerm(0)
+            );
+
+            // Third message: timer expiration
 
             assertEquals(
                     "timer_service",
-                    messages.get(1).getSender()
+                    messages.get(2).getSender()
+            );
+
+            assertEquals(
+                    ASSyntax.parseLiteral("timer_expired"),
+                    messages.get(2).getPropCont()
             );
         }
     }
@@ -311,15 +348,16 @@ class TimerBasedRequestAdmissionTest {
     private SimulationRuntime createRuntime()
             throws Exception {
 
-        return new SimulationBootstrap().initialize(
-                MAP_RESOURCE,
-                A,
-                TAXI_SPEED,
-                TICK_INTERVAL,
-                TIMER_DEADLINE,
-                DEFAULT_FARE_POLICY,
-                EMPTY_DEMAND_PROVIDER
-        );
+        return new SimulationBootstrap()
+                .initialize(
+                        MAP_RESOURCE,
+                        A,
+                        TAXI_SPEED,
+                        TICK_INTERVAL,
+                        TIMER_DEADLINE,
+                        DEFAULT_FARE_POLICY,
+                        EMPTY_DEMAND_PROVIDER
+                );
     }
 
     private TripRequest createRequest(String id) {
@@ -335,10 +373,34 @@ class TimerBasedRequestAdmissionTest {
 
         verify(taxiAgent, times(expected))
                 .receiveMsg(argThat(message ->
-                        message != null
-                                && "taxi_service".equals(
-                                message.getSender()
+                        isTaxiMessage(
+                                message,
+                                "request_transportation"
                         )
                 ));
+
+        verify(taxiAgent, times(expected))
+                .receiveMsg(argThat(message ->
+                        isTaxiMessage(
+                                message,
+                                "request_estimate"
+                        )
+                ));
+    }
+
+    private boolean isTaxiMessage(
+            Message message,
+            String functor
+    ) {
+
+        if (message == null
+                || !"taxi_service".equals(message.getSender())) {
+            return false;
+        }
+
+        Object content = message.getPropCont();
+
+        return content instanceof Literal literal
+                && functor.equals(literal.getFunctor());
     }
 }

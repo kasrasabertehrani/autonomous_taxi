@@ -1,5 +1,6 @@
 package integration.agent;
 
+import application.estimation.TripEstimate;
 import integration.support.JasonTestRunner;
 
 import application.demand.DemandScheduleProvider;
@@ -305,14 +306,20 @@ class GeographicalTaxiTransportationIntegrationTest {
             // Supply a synthetic valid estimate to ensure
             // that selection does not reject the request.
 
-            provideEstimate(taxi, request);
+            TripEstimate syntheticEstimate =
+                    new TripEstimate(
+                            request.requestId(),
+                            1000L,
+                            100.0,
+                            1000.0,
+                            1000.0,
+                            0.0
+                    );
 
-            // Deliberately bypass normal admission to test
-            // defensive acceptance of an infeasible request.
-
+            // Deliberately bypass normal request admission.
             assertTrue(
                     new JasonTaxiRequestDispatcher()
-                            .dispatch(request)
+                            .dispatch(request, syntheticEstimate)
             );
 
             // Complete the collection window
@@ -554,7 +561,7 @@ class GeographicalTaxiTransportationIntegrationTest {
 
             LocalAgArch taxi = startRevenueAgent(runtime, runner);
 
-            provideEstimate(taxi, expectedRequest);
+
 
             // Before the scheduled release time
 
@@ -647,8 +654,11 @@ class GeographicalTaxiTransportationIntegrationTest {
                     B
             );
 
-            provideEstimate(taxi, firstRequest, 600, 120);
-            provideEstimate(taxi, secondRequest, 1000, 100);
+            assertHigherRevenueRate(
+                    runtime,
+                    secondRequest,
+                    firstRequest
+            );
 
             // Request 2 has the higher revenue rate
 
@@ -697,8 +707,11 @@ class GeographicalTaxiTransportationIntegrationTest {
                     B
             );
 
-            provideEstimate(taxi, thirdRequest, 1000, 100);
-            provideEstimate(taxi, fourthRequest, 600, 120);
+            assertHigherRevenueRate(
+                    runtime,
+                    thirdRequest,
+                    fourthRequest
+            );
 
             // Request 3 has the higher revenue rate
 
@@ -778,15 +791,16 @@ class GeographicalTaxiTransportationIntegrationTest {
             DemandScheduleProvider provider
     ) throws Exception {
 
-        return new SimulationBootstrap().initialize(
-                "/filtered_map.osm",
-                A,
-                TAXI_SPEED,
-                50,
-                TIMER_DEADLINE,
-                DEFAULT_FARE_POLICY,
-                provider
-        );
+        return new SimulationBootstrap()
+                .initialize(
+                        "/filtered_map.osm",
+                        A,
+                        TAXI_SPEED,
+                        50,
+                        TIMER_DEADLINE,
+                        DEFAULT_FARE_POLICY,
+                        provider
+                );
     }
 
     // Agent configuration helpers
@@ -836,38 +850,13 @@ class GeographicalTaxiTransportationIntegrationTest {
 
     // Customer selection helpers
 
-    private void provideEstimate(
-            LocalAgArch taxi,
-            TripRequest request
-    ) {
 
-        provideEstimate(taxi, request, 1000, 100);
-    }
-
-    private void provideEstimate(
-            LocalAgArch taxi,
-            TripRequest request,
-            long fareCents,
-            double serviceTimeSeconds
-    ) {
-
-        Literal estimate = ASSyntax.createLiteral(
-                "request_estimate",
-                ASSyntax.createString(request.requestId().id()),
-                ASSyntax.createNumber(fareCents),
-                ASSyntax.createNumber(serviceTimeSeconds)
-        );
-
-        sendBelief(taxi, estimate);
-    }
 
     private void submitAndSelectRequest(
             SimulationRuntime runtime,
             LocalAgArch taxi,
             TripRequest request
     ) throws Exception {
-
-        provideEstimate(taxi, request);
 
         assertTrue(
                 runtime.requestService()
@@ -917,6 +906,9 @@ class GeographicalTaxiTransportationIntegrationTest {
         assertTrue(
                 runtime.taxi().getCurrentRequest().isEmpty()
         );
+
+        awaitRequestEstimates(taxi, request);
+
 
         runtime.clock().tick(TIMER_DEADLINE);
     }
@@ -1195,6 +1187,11 @@ class GeographicalTaxiTransportationIntegrationTest {
                 );
 
         // Complete customer collection
+        awaitRequestEstimates(
+                taxi,
+                firstRequest,
+                secondRequest
+        );
 
         expireCollectionWindow(
                 runtime,
