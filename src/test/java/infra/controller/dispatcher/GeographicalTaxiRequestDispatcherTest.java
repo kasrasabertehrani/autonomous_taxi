@@ -77,42 +77,7 @@ class GeographicalTaxiRequestDispatcherTest {
         }
     }
 
-    @Test
-    void shouldDispatchGeographicalRequestToRunningTaxi() {
 
-        // Arrange
-        when(runner.getAg("taxi")).thenReturn(taxi);
-        when(taxi.isRunning()).thenReturn(true);
-
-        // Act
-        boolean result = dispatcher.dispatch(REQUEST);
-
-        // Assert
-        assertTrue(result);
-
-        ArgumentCaptor<Message> captor =
-                ArgumentCaptor.forClass(Message.class);
-
-        verify(taxi).receiveMsg(captor.capture());
-
-        Message message = captor.getValue();
-
-        assertEquals("tell", message.getIlForce());
-        assertEquals("taxi_service", message.getSender());
-        assertEquals("taxi", message.getReceiver());
-
-        Literal expectedContent = ASSyntax.createLiteral(
-                "request_transportation",
-                ASSyntax.createString("request-1"),
-                ASSyntax.createNumber(PICKUP),
-                ASSyntax.createNumber(DESTINATION)
-        );
-
-        assertEquals(
-                expectedContent,
-                message.getPropCont()
-        );
-    }
 
     @Test
     void shouldRejectDispatchWhenMASIsUnavailable() {
@@ -122,7 +87,7 @@ class GeographicalTaxiRequestDispatcherTest {
                 .thenReturn(null);
 
         // Act
-        boolean result = dispatcher.dispatch(REQUEST);
+        boolean result = dispatcher.dispatch(REQUEST, ESTIMATE);
 
         // Assert
         assertFalse(result);
@@ -137,7 +102,7 @@ class GeographicalTaxiRequestDispatcherTest {
         when(runner.getAg("taxi")).thenReturn(null);
 
         // Act
-        boolean result = dispatcher.dispatch(REQUEST);
+        boolean result = dispatcher.dispatch(REQUEST, ESTIMATE);
 
         // Assert
         assertFalse(result);
@@ -154,7 +119,7 @@ class GeographicalTaxiRequestDispatcherTest {
         when(taxi.isRunning()).thenReturn(false);
 
         // Act
-        boolean result = dispatcher.dispatch(REQUEST);
+        boolean result = dispatcher.dispatch(REQUEST, ESTIMATE);
 
         // Assert
         assertFalse(result);

@@ -6,7 +6,6 @@ import application.demand.DemandReplayService;
 import application.demand.DemandScheduleProvider;
 import application.estimation.TripEstimationService;
 import application.network.RoadNetworkBuilder;
-import application.request.GeographicalTaxiRequestDispatcher;
 import application.request.GeographicalTaxiRequestService;
 import application.transportation.TaxiTransportationService;
 
@@ -30,20 +29,9 @@ import java.util.Optional;
 
 public class SimulationBootstrap {
 
-    private boolean tripEstimation = false;
 
-    // Opt-in: send request_estimate after each request. Off by default so
-    // tests that supply their own estimates are not affected.
-/*
-#TODO requesting estimates causes some tests which use their own estimates to fail.
-Temporary workaround: tripEstimation is off by default.
- */
-    public SimulationBootstrap withTripEstimation() {
 
-        this.tripEstimation = true;
 
-        return this;
-    }
 
     // Initialization without view
 
@@ -148,6 +136,8 @@ Temporary workaround: tripEstimation is off by default.
 
         // 4. Construct application services
 
+// 4. Construct application services
+
         TaxiTransportationService transportationService =
                 new TaxiTransportationService(
                         roadNetworkService,
@@ -155,15 +145,25 @@ Temporary workaround: tripEstimation is off by default.
                         farePolicy
                 );
 
+        TripEstimationService estimationService =
+                new TripEstimationService(
+                        new BruteForceTripPlanner(
+                                new AStarRouteEstimator(
+                                        roadNetwork,
+                                        aStar,
+                                        taxiSpeed
+                                )
+                        ),
+                        farePolicy
+                );
+
         GeographicalTaxiRequestService requestService =
-                createRequestService(
+                new GeographicalTaxiRequestService(
                         roadNetworkService,
-                        roadNetwork,
-                        aStar,
                         taxi,
                         timer,
-                        taxiSpeed,
-                        farePolicy
+                        new JasonTaxiRequestDispatcher(),
+                        estimationService
                 );
 
         SimulationTimerService timerService =
@@ -263,49 +263,5 @@ Temporary workaround: tripEstimation is off by default.
         }
     }
 
-    // With trip estimation, each request is followed by its request_estimate
 
-    private GeographicalTaxiRequestService createRequestService(
-            RoadNetworkService roadNetworkService,
-            RoadNetwork roadNetwork,
-            AStar aStar,
-            Taxi taxi,
-            Timer timer,
-            double taxiSpeed,
-            FarePolicy farePolicy
-    ) {
-
-        GeographicalTaxiRequestDispatcher requestDispatcher =
-                new JasonTaxiRequestDispatcher();
-
-        if (!tripEstimation) {
-
-            return new GeographicalTaxiRequestService(
-                    roadNetworkService,
-                    taxi,
-                    timer,
-                    requestDispatcher
-            );
-        }
-
-        TripEstimationService estimationService =
-                new TripEstimationService(
-                        new BruteForceTripPlanner(
-                                new AStarRouteEstimator(
-                                        roadNetwork,
-                                        aStar,
-                                        taxiSpeed
-                                )
-                        ),
-                        farePolicy
-                );
-
-        return new GeographicalTaxiRequestService(
-                roadNetworkService,
-                taxi,
-                timer,
-                requestDispatcher,
-                estimationService
-        );
-    }
 }

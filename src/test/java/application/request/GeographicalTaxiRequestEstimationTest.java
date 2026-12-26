@@ -105,8 +105,6 @@ class GeographicalTaxiRequestEstimationTest {
         order.verify(dispatcher)
                 .dispatch(REQUEST, ESTIMATE);
 
-        verify(dispatcher, never()).dispatch(REQUEST);
-
         assertEquals(originalSnapshot, taxi.getSnapshot());
     }
 
@@ -155,8 +153,6 @@ class GeographicalTaxiRequestEstimationTest {
 
         verify(dispatcher)
                 .dispatch(REQUEST, ESTIMATE);
-
-        verify(dispatcher, never()).dispatch(REQUEST);
 
         assertEquals(originalSnapshot, taxi.getSnapshot());
     }

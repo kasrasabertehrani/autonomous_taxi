@@ -10,22 +10,19 @@ public class JasonTaxiRequestDispatcher
         implements GeographicalTaxiRequestDispatcher {
 
     @Override
-    public boolean dispatch(TripRequest request) {
-
-        return JasonTaxiMessageDispatcher.sendToTaxi(
-                "taxi_service",
-                GeographicalRequestMessageTranslator
-                        .toLiteral(request)
-        );
-    }
-
-    @Override
     public boolean dispatch(
             TripRequest request,
             TripEstimate estimate
     ) {
 
-        if (!dispatch(request)) {
+        boolean requestDispatched =
+                JasonTaxiMessageDispatcher.sendToTaxi(
+                        "taxi_service",
+                        GeographicalRequestMessageTranslator
+                                .toLiteral(request)
+                );
+
+        if (!requestDispatched) {
             return false;
         }
 

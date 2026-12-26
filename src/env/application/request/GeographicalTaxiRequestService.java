@@ -20,23 +20,6 @@ public class GeographicalTaxiRequestService {
     private final GeographicalTaxiRequestDispatcher dispatcher;
     private final TripEstimationService estimationService;
 
-    // Temporary constructor for existing tests
-    public GeographicalTaxiRequestService(
-            RoadNetworkService roadNetworkService,
-            Taxi taxi,
-            Timer timer,
-            GeographicalTaxiRequestDispatcher dispatcher
-    ) {
-
-        this(
-                roadNetworkService,
-                taxi,
-                timer,
-                dispatcher,
-                null
-        );
-    }
-
     public GeographicalTaxiRequestService(
             RoadNetworkService roadNetworkService,
             Taxi taxi,
@@ -45,11 +28,15 @@ public class GeographicalTaxiRequestService {
             TripEstimationService estimationService
     ) {
 
-        this.roadNetworkService = roadNetworkService;
-        this.taxi = taxi;
+        this.roadNetworkService =
+                Objects.requireNonNull(roadNetworkService);
+
+        this.taxi = Objects.requireNonNull(taxi);
         this.timer = Objects.requireNonNull(timer);
-        this.dispatcher = dispatcher;
-        this.estimationService = estimationService;
+        this.dispatcher = Objects.requireNonNull(dispatcher);
+
+        this.estimationService =
+                Objects.requireNonNull(estimationService);
     }
 
     public boolean processRequest(TripRequest request) {
@@ -78,22 +65,20 @@ public class GeographicalTaxiRequestService {
                     return false;
                 }
 
-                // Temporary compatibility with existing tests
-                if (estimationService == null) {
-                    return dispatcher.dispatch(request);
-                }
-
                 Optional<TripEstimate> estimate =
                         estimationService.estimate(
                                 currentNodeId,
                                 request
                         );
 
-                return estimate.filter(tripEstimate -> dispatcher.dispatch(
-                        request,
-                        tripEstimate
-                )).isPresent();
+                if (estimate.isEmpty()) {
+                    return false;
+                }
 
+                return dispatcher.dispatch(
+                        request,
+                        estimate.get()
+                );
             }
         }
     }

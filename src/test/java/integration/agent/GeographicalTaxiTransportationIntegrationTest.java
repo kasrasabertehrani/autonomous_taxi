@@ -792,7 +792,6 @@ class GeographicalTaxiTransportationIntegrationTest {
     ) throws Exception {
 
         return new SimulationBootstrap()
-                .withTripEstimation()
                 .initialize(
                         "/filtered_map.osm",
                         A,

@@ -255,7 +255,6 @@ class TimerBasedRequestAdmissionTest {
 
         try (SimulationRuntime runtime =
                      new SimulationBootstrap()
-                             .withTripEstimation()
                              .initialize(
                                      MAP_RESOURCE,
                                      A,
@@ -350,7 +349,6 @@ class TimerBasedRequestAdmissionTest {
             throws Exception {
 
         return new SimulationBootstrap()
-                .withTripEstimation()
                 .initialize(
                         MAP_RESOURCE,
                         A,

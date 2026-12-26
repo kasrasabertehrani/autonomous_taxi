@@ -441,7 +441,6 @@ class CustomerSelectionIntegrationTest extends JasonIntegrationFixture {
     ) throws Exception {
 
         return new SimulationBootstrap()
-                .withTripEstimation()
                 .initialize(
                         MAP_RESOURCE,
                         A,

@@ -6,9 +6,6 @@ import model.trip.TripRequest;
 
 public interface GeographicalTaxiRequestDispatcher {
 
-    boolean dispatch(
-            TripRequest request
-    );
 
     boolean dispatch(
             TripRequest request,

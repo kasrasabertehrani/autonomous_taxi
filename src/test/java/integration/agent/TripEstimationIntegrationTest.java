@@ -40,7 +40,6 @@ class TripEstimationIntegrationTest
             throws Exception {
 
         try (SimulationRuntime runtime = new SimulationBootstrap()
-                     .withTripEstimation()
                      .initialize(
                              "/filtered_map.osm",
                              A,
@@ -84,7 +83,6 @@ class TripEstimationIntegrationTest
         // Arrange
         try (SimulationRuntime runtime =
                      new SimulationBootstrap()
-                             .withTripEstimation()
                              .initialize(
                                      "/filtered_map.osm",
                                      A,

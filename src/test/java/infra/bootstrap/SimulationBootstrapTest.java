@@ -43,8 +43,7 @@ class SimulationBootstrapTest {
     private static final long TICK_INTERVAL = 50;
 
     private final SimulationBootstrap bootstrap =
-            new SimulationBootstrap()
-                    .withTripEstimation();
+            new SimulationBootstrap();
 
     @Test
     void shouldInitializeSimulationWithRealRoadNetwork()
@@ -333,7 +332,7 @@ class SimulationBootstrapTest {
                         )
                 );
 
-                Message requestMessage = messages.get(0);
+                Message requestMessage = messages.getFirst();
 
                 assertEquals(
                         "taxi_service",
