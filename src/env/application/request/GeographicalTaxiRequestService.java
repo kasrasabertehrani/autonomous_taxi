@@ -1,7 +1,6 @@
 package application.request;
 
 import application.estimation.TripEstimate;
-import application.estimation.TripEstimateDispatcher;
 import application.estimation.TripEstimationService;
 import model.network.RoadNetworkService;
 import model.taxi.Taxi;
@@ -18,24 +17,22 @@ public class GeographicalTaxiRequestService {
     private final RoadNetworkService roadNetworkService;
     private final Taxi taxi;
     private final Timer timer;
-
     private final GeographicalTaxiRequestDispatcher dispatcher;
     private final TripEstimationService estimationService;
-    private final TripEstimateDispatcher estimateDispatcher;
 
-    // Temporary constructor for existing tests without estimation
+    // Temporary constructor for existing tests
     public GeographicalTaxiRequestService(
             RoadNetworkService roadNetworkService,
             Taxi taxi,
             Timer timer,
             GeographicalTaxiRequestDispatcher dispatcher
     ) {
+
         this(
                 roadNetworkService,
                 taxi,
                 timer,
                 dispatcher,
-                null,
                 null
         );
     }
@@ -45,24 +42,14 @@ public class GeographicalTaxiRequestService {
             Taxi taxi,
             Timer timer,
             GeographicalTaxiRequestDispatcher dispatcher,
-            TripEstimationService estimationService,
-            TripEstimateDispatcher estimateDispatcher
+            TripEstimationService estimationService
     ) {
-
-        if ((estimationService == null)
-                != (estimateDispatcher == null)) {
-
-            throw new IllegalArgumentException(
-                    "Estimation service and dispatcher must be configured together"
-            );
-        }
 
         this.roadNetworkService = roadNetworkService;
         this.taxi = taxi;
         this.timer = Objects.requireNonNull(timer);
         this.dispatcher = dispatcher;
         this.estimationService = estimationService;
-        this.estimateDispatcher = estimateDispatcher;
     }
 
     public boolean processRequest(TripRequest request) {
@@ -102,17 +89,11 @@ public class GeographicalTaxiRequestService {
                                 request
                         );
 
-                if (estimate.isEmpty()) {
-                    return false;
-                }
+                return estimate.filter(tripEstimate -> dispatcher.dispatch(
+                        request,
+                        tripEstimate
+                )).isPresent();
 
-                if (!dispatcher.dispatch(request)) {
-                    return false;
-                }
-
-                estimateDispatcher.dispatch(estimate.get());
-
-                return true;
             }
         }
     }

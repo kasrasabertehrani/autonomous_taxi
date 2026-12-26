@@ -12,7 +12,6 @@ import application.transportation.TaxiTransportationService;
 
 import infra.controller.dispatcher.JasonTaxiRequestDispatcher;
 import infra.controller.dispatcher.JasonTimerExpirationDispatcher;
-import infra.controller.dispatcher.JasonTripEstimateDispatcher;
 import infra.scheduler.SimulationScheduler;
 import infra.utils.OsmMapDataSource;
 import infra.view.SimulationWindow;
@@ -306,8 +305,7 @@ Temporary workaround: tripEstimation is off by default.
                 taxi,
                 timer,
                 requestDispatcher,
-                estimationService,
-                new JasonTripEstimateDispatcher()
+                estimationService
         );
     }
 }

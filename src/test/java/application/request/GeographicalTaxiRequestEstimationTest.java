@@ -1,7 +1,6 @@
 package application.request;
 
 import application.estimation.TripEstimate;
-import application.estimation.TripEstimateDispatcher;
 import application.estimation.TripEstimationService;
 import model.network.RoadNetworkService;
 import model.taxi.Taxi;
@@ -43,8 +42,7 @@ class GeographicalTaxiRequestEstimationTest {
     private Taxi taxi;
     private RoadNetworkService roadNetworkService;
     private TripEstimationService estimationService;
-    private GeographicalTaxiRequestDispatcher requestDispatcher;
-    private TripEstimateDispatcher estimateDispatcher;
+    private GeographicalTaxiRequestDispatcher dispatcher;
 
     private GeographicalTaxiRequestService service;
 
@@ -59,24 +57,20 @@ class GeographicalTaxiRequestEstimationTest {
         estimationService =
                 mock(TripEstimationService.class);
 
-        requestDispatcher =
+        dispatcher =
                 mock(GeographicalTaxiRequestDispatcher.class);
-
-        estimateDispatcher =
-                mock(TripEstimateDispatcher.class);
 
         service = new GeographicalTaxiRequestService(
                 roadNetworkService,
                 taxi,
                 new Timer(15.0),
-                requestDispatcher,
-                estimationService,
-                estimateDispatcher
+                dispatcher,
+                estimationService
         );
     }
 
     @Test
-    void shouldDispatchRequestAndEstimateInCorrectOrder() {
+    void shouldDispatchRequestTogetherWithItsEstimate() {
 
         // Arrange
         when(roadNetworkService.isRequestFeasible(A, REQUEST))
@@ -85,7 +79,7 @@ class GeographicalTaxiRequestEstimationTest {
         when(estimationService.estimate(A, REQUEST))
                 .thenReturn(Optional.of(ESTIMATE));
 
-        when(requestDispatcher.dispatch(REQUEST))
+        when(dispatcher.dispatch(REQUEST, ESTIMATE))
                 .thenReturn(true);
 
         TaxiSnapshot originalSnapshot = taxi.getSnapshot();
@@ -99,8 +93,7 @@ class GeographicalTaxiRequestEstimationTest {
         InOrder order = inOrder(
                 roadNetworkService,
                 estimationService,
-                requestDispatcher,
-                estimateDispatcher
+                dispatcher
         );
 
         order.verify(roadNetworkService)
@@ -109,11 +102,10 @@ class GeographicalTaxiRequestEstimationTest {
         order.verify(estimationService)
                 .estimate(A, REQUEST);
 
-        order.verify(requestDispatcher)
-                .dispatch(REQUEST);
+        order.verify(dispatcher)
+                .dispatch(REQUEST, ESTIMATE);
 
-        order.verify(estimateDispatcher)
-                .dispatch(ESTIMATE);
+        verify(dispatcher, never()).dispatch(REQUEST);
 
         assertEquals(originalSnapshot, taxi.getSnapshot());
     }
@@ -137,14 +129,11 @@ class GeographicalTaxiRequestEstimationTest {
         verify(estimationService)
                 .estimate(A, REQUEST);
 
-        verifyNoInteractions(
-                requestDispatcher,
-                estimateDispatcher
-        );
+        verifyNoInteractions(dispatcher);
     }
 
     @Test
-    void shouldNotDispatchEstimateWhenRequestDispatchFails() {
+    void shouldReturnFailureWhenDispatchFails() {
 
         // Arrange
         when(roadNetworkService.isRequestFeasible(A, REQUEST))
@@ -153,8 +142,10 @@ class GeographicalTaxiRequestEstimationTest {
         when(estimationService.estimate(A, REQUEST))
                 .thenReturn(Optional.of(ESTIMATE));
 
-        when(requestDispatcher.dispatch(REQUEST))
+        when(dispatcher.dispatch(REQUEST, ESTIMATE))
                 .thenReturn(false);
+
+        TaxiSnapshot originalSnapshot = taxi.getSnapshot();
 
         // Act
         boolean result = service.processRequest(REQUEST);
@@ -162,10 +153,12 @@ class GeographicalTaxiRequestEstimationTest {
         // Assert
         assertFalse(result);
 
-        verify(requestDispatcher)
-                .dispatch(REQUEST);
+        verify(dispatcher)
+                .dispatch(REQUEST, ESTIMATE);
 
-        verifyNoInteractions(estimateDispatcher);
+        verify(dispatcher, never()).dispatch(REQUEST);
+
+        assertEquals(originalSnapshot, taxi.getSnapshot());
     }
 
     @Test
@@ -183,8 +176,7 @@ class GeographicalTaxiRequestEstimationTest {
 
         verifyNoInteractions(
                 estimationService,
-                requestDispatcher,
-                estimateDispatcher
+                dispatcher
         );
     }
 
@@ -203,8 +195,7 @@ class GeographicalTaxiRequestEstimationTest {
         verifyNoInteractions(
                 roadNetworkService,
                 estimationService,
-                requestDispatcher,
-                estimateDispatcher
+                dispatcher
         );
     }
 }
