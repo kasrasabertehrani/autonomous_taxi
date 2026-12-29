@@ -16,12 +16,15 @@ import org.w3c.dom.NodeList;
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
@@ -36,6 +39,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.ToDoubleFunction;
@@ -51,6 +55,9 @@ final class ObserverPanel extends JPanel {
 
     private static final int HEADER = 68;
     private static final int FOOTER = 66;
+    private static final int LOG = 196;
+    private static final int LOG_ROW = 19;
+    private static final double LOG_SECONDS = 0.45;
     private static final int SIDE = 340;
 
     private static final double TRANSITION_SECONDS = 0.9;
@@ -76,6 +83,11 @@ final class ObserverPanel extends JPanel {
     private final List<Node> focus = new ArrayList<>();
 
     private BufferedImage baseMap;
+    private boolean logOpen;
+    private double logFrom;
+    private long logToggledAt = System.nanoTime() - 10_000_000_000L;
+    private int logBack;
+    private int logSize;
     private final Map<Long, String> streetNames = loadStreetNames();
     private String baseMapKey = "";
     // Moves the overview towards a close-up of the selected request
@@ -102,14 +114,40 @@ final class ObserverPanel extends JPanel {
         }
         ids.forEach(id -> focus.add(roadNetwork.getNode(id)));
 
-        setPreferredSize(new Dimension(1200, 760));
+        setPreferredSize(new Dimension(1200, 860));
+        // Scroll back through older log lines; at the bottom it follows new ones
+        addMouseWheelListener(event -> {
+            if (logOpen && event.getX() < getWidth() - SIDE
+                    && event.getY() >= getHeight() - FOOTER - LOG
+                    && event.getY() < getHeight() - FOOTER) {
+                logBack = Math.max(0, logBack - event.getWheelRotation());
+                repaint();
+            }
+        });
+        // The round Logs button opens and closes the panel
+        MouseAdapter mouse = new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent event) {
+                if (logButton().contains(event.getPoint())) {
+                    toggleLogs();
+                }
+            }
+
+            @Override
+            public void mouseMoved(MouseEvent event) {
+                setCursor(Cursor.getPredefinedCursor(logButton().contains(event.getPoint())
+                        ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+            }
+        };
+        addMouseListener(mouse);
+        addMouseMotionListener(mouse);
         setBackground(Color.WHITE);
     }
 
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
-        if (getWidth() <= SIDE || getHeight() <= HEADER + FOOTER) {
+        if (getWidth() <= SIDE || getHeight() <= HEADER + FOOTER + LOG) {
             return;
         }
         ObserverModel.State state = model.state();
@@ -120,6 +158,8 @@ final class ObserverPanel extends JPanel {
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             drawMap(g, state);
+            drawLog(g);
+            drawLogButton(g);
             drawHeader(g, state);
             drawSide(g, state);
             drawStages(g, state);
@@ -250,7 +290,7 @@ final class ObserverPanel extends JPanel {
 
     private void drawMap(Graphics2D parent, ObserverModel.State state) {
         int width = getWidth() - SIDE;
-        int height = getHeight() - HEADER - FOOTER;
+        int height = getHeight() - HEADER - FOOTER - logHeight();
         MapProjection projection = new MapProjection(focus, width, height, 70);
 
         double scale = parent.getTransform().getScaleX();
@@ -274,7 +314,7 @@ final class ObserverPanel extends JPanel {
             drawEffects(g, projection, state);
             g.setFont(font(Font.PLAIN, 12));
             g.setColor(MUTED);
-            g.drawString("\u00a9 OpenStreetMap contributors", 12, height - 10);
+            g.drawString("\u00a9 OpenStreetMap contributors", 80, height - 10);
         } finally {
             g.dispose();
         }
@@ -496,6 +536,154 @@ final class ObserverPanel extends JPanel {
         g.drawString(clockText(state.time()), getWidth() - 110, 34);
         g.setColor(HAIR);
         g.drawLine(0, HEADER - 1, getWidth(), HEADER - 1);
+    }
+
+    // Log panel
+
+    /* How far the panel is open, from 0 (closed) to 1. */
+    private double logShare() {
+        double t = ease((System.nanoTime() - logToggledAt) / 1e9 / LOG_SECONDS);
+        return logFrom + ((logOpen ? 1 : 0) - logFrom) * t;
+    }
+
+    private int logHeight() {
+        return (int) Math.round(LOG * logShare());
+    }
+
+    private void toggleLogs() {
+        logFrom = logShare();
+        logOpen = !logOpen;
+        logToggledAt = System.nanoTime();
+        javax.swing.Timer animation = new javax.swing.Timer(15, null);
+        animation.addActionListener(tick -> {
+            repaint();
+            if ((System.nanoTime() - logToggledAt) / 1e9 > LOG_SECONDS) {
+                animation.stop();
+            }
+        });
+        animation.start();
+    }
+
+    private Ellipse2D logButton() {
+        // Floats above the stage bar when closed; sits on the panel's top line when open
+        return new Ellipse2D.Double(14,
+                getHeight() - FOOTER - logHeight() - 66 + 40 * logShare(), 52, 52);
+    }
+
+    private void drawLogButton(Graphics2D parent) {
+        Ellipse2D circle = logButton();
+        double share = logShare();
+        Graphics2D g = (Graphics2D) parent.create();
+        g.setColor(new Color(0, 0, 0, 28));
+        g.fill(new Ellipse2D.Double(circle.getX(), circle.getY() + 3, 52, 52));
+        g.setColor(Color.WHITE);
+        g.fill(circle);
+        g.setColor(HAIR);
+        g.setStroke(new BasicStroke(1f));
+        g.draw(circle);
+        g.setFont(font(Font.BOLD, 13));
+        int x = (int) Math.round(circle.getCenterX() - g.getFontMetrics().stringWidth("Logs") / 2.0);
+        int y = (int) Math.round(circle.getCenterY()) + 5;
+        // "Logs" fades out and a down arrow takes its place as the panel opens
+        Graphics2D label = faded(g, 1 - share);
+        label.setColor(TEXT);
+        label.drawString("Logs", x, y);
+        label.dispose();
+        Graphics2D active = faded(g, share);
+        active.setColor(ACCENT);
+        active.fill(circle);
+        active.setColor(Color.WHITE);
+        active.setStroke(round(3f));
+        double cx = circle.getCenterX();
+        double cy = circle.getCenterY() - 8 * (1 - share);
+        Path2D arrow = new Path2D.Double();
+        arrow.moveTo(cx - 9, cy - 4);
+        arrow.lineTo(cx, cy + 5);
+        arrow.lineTo(cx + 9, cy - 4);
+        active.draw(arrow);
+        active.dispose();
+        g.dispose();
+    }
+
+    private void drawLog(Graphics2D parent) {
+        int width = getWidth() - SIDE;
+        int visible = logHeight();
+        if (visible == 0) {
+            return;
+        }
+        // Clipped to the visible part, so the panel slides up from the stage bar
+        Graphics2D g = (Graphics2D) parent.create(0, getHeight() - FOOTER - visible, width, visible);
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, width, LOG);
+        g.setColor(HAIR);
+        g.drawLine(0, 0, width, 0);
+
+        List<EventLog.Entry> entries = EventLog.entries();
+        int rows = (LOG - 40) / LOG_ROW;
+        logBack = Math.min(logBack, Math.max(0, entries.size() - rows));
+        // Keep the same lines on screen while the user is reading older ones
+        if (logBack > 0) {
+            logBack = Math.min(logBack + entries.size() - logSize, Math.max(0, entries.size() - rows));
+        }
+        logSize = entries.size();
+
+        g.setColor(TEXT);
+        g.setFont(font(Font.BOLD, 14));
+        g.drawString("Logs", 80, 24);
+        g.setColor(MUTED);
+        g.setFont(font(Font.PLAIN, 12));
+        String hint = logBack > 0 ? logBack + " newer below \u00b7 scroll down"
+                : entries.size() + " events \u00b7 scroll for older";
+        text(g, hint, width - 20, 24);
+
+        if (entries.isEmpty()) {
+            g.drawString("Nothing yet.", 20, 48);
+        }
+        int end = entries.size() - logBack;
+        int y = 46;
+        Font mono = new Font(Font.MONOSPACED, Font.PLAIN, 12);
+        for (int i = Math.max(0, end - rows); i < end; i++) {
+            EventLog.Entry entry = entries.get(i);
+            double in = ease((System.nanoTime() - entry.addedAt()) / 1e9 / 0.5);
+            Graphics2D row = faded(g, in);
+            row.translate(0, 8 * (1 - in));
+            if (in < 1) {
+                Graphics2D flash = faded(g, 1 - in);
+                flash.setColor(SOFT);
+                flash.fillRect(8, y - 14, width - 16, LOG_ROW);
+                flash.dispose();
+            }
+            row.setFont(mono);
+            row.setColor(MUTED);
+            row.drawString(String.format(Locale.US, "%02d:%04.1f",
+                    (int) entry.time() / 60, entry.time() % 60), 20, y);
+            row.setColor(kindColor(entry.kind()));
+            row.setFont(font(Font.BOLD, 11));
+            row.drawString(entry.kind().name().toLowerCase(Locale.ROOT), 84, y);
+            row.setColor(TEXT);
+            row.setFont(mono);
+            String line = entry.text();
+            if (row.getFontMetrics().stringWidth(line) > width - 170) {
+                while (line.length() > 1
+                        && row.getFontMetrics().stringWidth(line + "\u2026") > width - 170) {
+                    line = line.substring(0, line.length() - 1);
+                }
+                line += "\u2026";
+            }
+            row.drawString(line, 150, y);
+            row.dispose();
+            y += LOG_ROW;
+        }
+        g.dispose();
+    }
+
+    private static Color kindColor(EventLog.Kind kind) {
+        return switch (kind) {
+            case MESSAGE -> ACCENT;
+            case BELIEF -> MUTED;
+            case ACTION -> DROP;
+            case PRINT -> new Color(176, 126, 20);
+        };
     }
 
     // Information panel

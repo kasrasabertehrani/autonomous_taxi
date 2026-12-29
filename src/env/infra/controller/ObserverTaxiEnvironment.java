@@ -5,12 +5,19 @@ import infra.bootstrap.SimulationBootstrap;
 import infra.bootstrap.SimulationRuntime;
 import infra.demand.DemandScenarios;
 import infra.demand.ScriptedDemandScheduleProvider;
+import infra.view.EventLog;
 import infra.view.ObserverModel;
 import infra.view.ObserverWindow;
 import model.demand.ScheduledRequest;
 import model.trip.fare.FarePolicy;
 
+import jason.asSyntax.ListTerm;
+import jason.asSyntax.Structure;
+
 import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 /*
  Same simulation as GeographicalTaxiEnvironment, with three requests arriving
@@ -56,6 +63,9 @@ public class ObserverTaxiEnvironment extends GeographicalTaxiEnvironment {
 
         window = ObserverWindow.create(model, setup.runtime.roadNetwork(), setup.runtime.taxi());
 
+        EventLog.start(setup.runtime.clock()::getCurrentTime);
+        Logger.getLogger("").addHandler(printedMessages);
+
         setup.runtime.clock().addListener(elapsedSeconds -> {
             model.tick(elapsedSeconds);
             window.requestRepaint();
@@ -65,8 +75,39 @@ public class ObserverTaxiEnvironment extends GeographicalTaxiEnvironment {
         setup.runtime.start();
     }
 
+    // What the agent prints with .print, plus warnings from Jason
+    private final Handler printedMessages = new Handler() {
+        @Override
+        public void publish(LogRecord record) {
+            if (String.valueOf(record.getLoggerName()).endsWith(".taxi")
+                    || record.getLevel().intValue() > 800) {
+                EventLog.add(EventLog.Kind.PRINT, record.getMessage());
+            }
+        }
+
+        @Override
+        public void flush() {
+        }
+
+        @Override
+        public void close() {
+        }
+    };
+
+    @Override
+    public boolean executeAction(String agName, Structure action) {
+        boolean done = super.executeAction(agName, action);
+        String text = action.toString();
+        if (action.getFunctor().equals("follow_route") && action.getTerm(0).isList()) {
+            text = "follow_route([" + ((ListTerm) action.getTerm(0)).size() + " nodes])";
+        }
+        EventLog.add(EventLog.Kind.ACTION, text + (done ? "  -> ok" : "  -> failed"));
+        return done;
+    }
+
     @Override
     public void stop() {
+        Logger.getLogger("").removeHandler(printedMessages);
         if (window != null) {
             window.close();
         }
@@ -85,7 +126,6 @@ public class ObserverTaxiEnvironment extends GeographicalTaxiEnvironment {
 
             try {
                 SimulationRuntime runtime = new SimulationBootstrap()
-                        .withTripEstimation()
                         .initialize(
                                 MAP_RESOURCE,
                                 INITIAL_NODE_ID,

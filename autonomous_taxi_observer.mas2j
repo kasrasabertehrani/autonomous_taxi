@@ -5,7 +5,7 @@ MAS autonomous_taxi_observer {
     environment: infra.controller.ObserverTaxiEnvironment
 
     agents:
-        taxi taxi_observer.asl;
+        taxi taxi_observer.asl agentArchClass infra.controller.LoggingAgArch;
 
     aslSourcePath: "src/agt";
 }

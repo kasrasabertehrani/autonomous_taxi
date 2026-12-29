@@ -25,6 +25,19 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home bash ./
 
 Stages are joined by animated transitions.
 
+## Logs
+
+Press the round **Logs** button at the bottom left of the map to open the panel. The button then sits on the top edge of the panel and shows a down arrow; press it to close the panel. The panel lists what happens during the run, with the simulation time. Scroll over it to read older lines.
+
+| Type | What it records |
+|---|---|
+| `message` | What the taxi agent receives (`request_transportation`, `request_estimate`, `timer_expired`) |
+| `belief` | Changes of `collection_state`, `selected_customer`, `taxi_state`, `earned_income`, and the end of a route |
+| `action` | Actions the agent asks the environment to do, and whether they succeeded |
+| `print` | The agent's `.print` output and Jason warnings |
+
+It only reads the run; agent behaviour is the same.
+
 ## Files
 
 | File | Role |
@@ -36,6 +49,8 @@ Stages are joined by animated transitions.
 | `src/env/infra/view/ObserverModel.java` | State the view reads (trips, events, stage) |
 | `src/env/infra/view/ObserverPanel.java` | Drawing and transitions |
 | `src/env/infra/view/ObserverWindow.java` | Window setup |
+| `src/env/infra/view/EventLog.java` | The list of logged events |
+| `src/env/infra/controller/LoggingAgArch.java` | Watches the agent's messages and beliefs |
 
 No existing project file is changed; `./gradlew run` behaves as before.
 
