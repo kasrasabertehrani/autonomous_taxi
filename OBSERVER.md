@@ -27,7 +27,7 @@ Stages are joined by animated transitions.
 
 ## Logs
 
-The panel under the map lists what happens during the run, with the simulation time. Scroll over it to read older lines.
+Press the round **Logs** button at the bottom left of the map to open the panel. The button then sits on the top edge of the panel and shows a down arrow; press it to close the panel. The panel lists what happens during the run, with the simulation time. Scroll over it to read older lines.
 
 | Type | What it records |
 |---|---|
