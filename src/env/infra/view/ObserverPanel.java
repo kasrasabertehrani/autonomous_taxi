@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.ToDoubleFunction;
@@ -51,6 +52,8 @@ final class ObserverPanel extends JPanel {
 
     private static final int HEADER = 68;
     private static final int FOOTER = 66;
+    private static final int LOG = 196;
+    private static final int LOG_ROW = 19;
     private static final int SIDE = 340;
 
     private static final double TRANSITION_SECONDS = 0.9;
@@ -76,6 +79,8 @@ final class ObserverPanel extends JPanel {
     private final List<Node> focus = new ArrayList<>();
 
     private BufferedImage baseMap;
+    private int logBack;
+    private int logSize;
     private final Map<Long, String> streetNames = loadStreetNames();
     private String baseMapKey = "";
     // Moves the overview towards a close-up of the selected request
@@ -102,14 +107,19 @@ final class ObserverPanel extends JPanel {
         }
         ids.forEach(id -> focus.add(roadNetwork.getNode(id)));
 
-        setPreferredSize(new Dimension(1200, 760));
+        setPreferredSize(new Dimension(1200, 860));
+        // Scroll back through older log lines; at the bottom it follows new ones
+        addMouseWheelListener(event -> {
+            logBack = Math.max(0, logBack - event.getWheelRotation());
+            repaint();
+        });
         setBackground(Color.WHITE);
     }
 
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
-        if (getWidth() <= SIDE || getHeight() <= HEADER + FOOTER) {
+        if (getWidth() <= SIDE || getHeight() <= HEADER + FOOTER + LOG) {
             return;
         }
         ObserverModel.State state = model.state();
@@ -120,6 +130,7 @@ final class ObserverPanel extends JPanel {
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             drawMap(g, state);
+            drawLog(g);
             drawHeader(g, state);
             drawSide(g, state);
             drawStages(g, state);
@@ -250,7 +261,7 @@ final class ObserverPanel extends JPanel {
 
     private void drawMap(Graphics2D parent, ObserverModel.State state) {
         int width = getWidth() - SIDE;
-        int height = getHeight() - HEADER - FOOTER;
+        int height = getHeight() - HEADER - FOOTER - LOG;
         MapProjection projection = new MapProjection(focus, width, height, 70);
 
         double scale = parent.getTransform().getScaleX();
@@ -496,6 +507,85 @@ final class ObserverPanel extends JPanel {
         g.drawString(clockText(state.time()), getWidth() - 110, 34);
         g.setColor(HAIR);
         g.drawLine(0, HEADER - 1, getWidth(), HEADER - 1);
+    }
+
+    // Log panel
+
+    private void drawLog(Graphics2D parent) {
+        int width = getWidth() - SIDE;
+        int top = getHeight() - FOOTER - LOG;
+        Graphics2D g = (Graphics2D) parent.create(0, top, width, LOG);
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, width, LOG);
+        g.setColor(HAIR);
+        g.drawLine(0, 0, width, 0);
+
+        List<EventLog.Entry> entries = EventLog.entries();
+        int rows = (LOG - 40) / LOG_ROW;
+        logBack = Math.min(logBack, Math.max(0, entries.size() - rows));
+        // Keep the same lines on screen while the user is reading older ones
+        if (logBack > 0) {
+            logBack = Math.min(logBack + entries.size() - logSize, Math.max(0, entries.size() - rows));
+        }
+        logSize = entries.size();
+
+        g.setColor(TEXT);
+        g.setFont(font(Font.BOLD, 14));
+        g.drawString("Logs", 20, 24);
+        g.setColor(MUTED);
+        g.setFont(font(Font.PLAIN, 12));
+        String hint = logBack > 0 ? logBack + " newer below \u00b7 scroll down"
+                : entries.size() + " events \u00b7 scroll for older";
+        text(g, hint, width - 20, 24);
+
+        if (entries.isEmpty()) {
+            g.drawString("Nothing yet.", 20, 48);
+        }
+        int end = entries.size() - logBack;
+        int y = 46;
+        Font mono = new Font(Font.MONOSPACED, Font.PLAIN, 12);
+        for (int i = Math.max(0, end - rows); i < end; i++) {
+            EventLog.Entry entry = entries.get(i);
+            double in = ease((System.nanoTime() - entry.addedAt()) / 1e9 / 0.5);
+            Graphics2D row = faded(g, in);
+            row.translate(0, 8 * (1 - in));
+            if (in < 1) {
+                Graphics2D flash = faded(g, 1 - in);
+                flash.setColor(SOFT);
+                flash.fillRect(8, y - 14, width - 16, LOG_ROW);
+                flash.dispose();
+            }
+            row.setFont(mono);
+            row.setColor(MUTED);
+            row.drawString(String.format(Locale.US, "%02d:%04.1f",
+                    (int) entry.time() / 60, entry.time() % 60), 20, y);
+            row.setColor(kindColor(entry.kind()));
+            row.setFont(font(Font.BOLD, 11));
+            row.drawString(entry.kind().name().toLowerCase(Locale.ROOT), 84, y);
+            row.setColor(TEXT);
+            row.setFont(mono);
+            String line = entry.text();
+            if (row.getFontMetrics().stringWidth(line) > width - 170) {
+                while (line.length() > 1
+                        && row.getFontMetrics().stringWidth(line + "\u2026") > width - 170) {
+                    line = line.substring(0, line.length() - 1);
+                }
+                line += "\u2026";
+            }
+            row.drawString(line, 150, y);
+            row.dispose();
+            y += LOG_ROW;
+        }
+        g.dispose();
+    }
+
+    private static Color kindColor(EventLog.Kind kind) {
+        return switch (kind) {
+            case MESSAGE -> ACCENT;
+            case BELIEF -> MUTED;
+            case ACTION -> DROP;
+            case PRINT -> new Color(176, 126, 20);
+        };
     }
 
     // Information panel
